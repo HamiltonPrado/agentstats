@@ -142,8 +142,8 @@ struct PanelView: View {
         let waiting = m.sessions.filter { $0.state == .waitingUser }.count
         let attention = m.needsAttentionCount
         let (text, kind): (String, StatusKind) =
-            attention > 0 ? (String(localized: "\(attention) precisa\(attention == 1 ? "" : "m") de ti"), .attention)
-            : working > 0 ? (String(localized: "\(working) agente\(working == 1 ? "" : "s") a trabalhar"), .working)
+            attention > 0 ? (attention == 1 ? String(localized: "\(attention) precisa de ti") : String(localized: "\(attention) precisam de ti"), .attention)
+            : working > 0 ? (working == 1 ? String(localized: "\(working) agente a trabalhar") : String(localized: "\(working) agentes a trabalhar"), .working)
             : waiting > 0 ? (String(localized: "\(waiting) à tua espera"), .waiting)
             : ("Nenhum agente a trabalhar", .idle)
         var line = text + " · CPU " + Fmt.pct(m.cpu.total)

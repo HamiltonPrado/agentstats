@@ -109,6 +109,10 @@ Dentro del panel: ⌘1–8 cambian de pestaña, ⌘[ y ⌘] van a la anterior y 
 
 **Reglas “cuando… entonces…”** (Ajustes → Reglas): cuando un agente termina, la batería baja de un nivel o conectas la corriente o un monitor, suena un sonido, se muestra un aviso, se ejecuta un comando, se activa el modo presentación, se silencia el micrófono o se organiza la ventana. Nunca se incluyen en los ajustes exportados.
 
+### Widget en el iPhone
+
+Con **Ajustes → General → Widget en el iPhone** activado, la app guarda las métricas en iCloud cada minuto, y la app gratuita [Scriptable](https://scriptable.app) las muestra en un widget de la pantalla de inicio o de la pantalla bloqueada: CPU, memoria, temperatura y batería del Mac, agentes trabajando y esperándote, límites de Claude y Codex y tokens de hoy. El script ([`Resources/Widget/AgentStats.js`](Resources/Widget/AgentStats.js)) aparece solo en Scriptable cuando usa iCloud. Sin Xcode ni cuenta de desarrollador. iOS decide cuándo se actualiza el widget (normalmente cada 5 a 15 minutos); con el Mac en reposo, muestra la última lectura y su hora.
+
 ### Comandos `agentstats://`
 
 Para la app Atajos (acción “Abrir URL”) o el Terminal (`open "agentstats://…"`):
@@ -138,7 +142,7 @@ Para la app Atajos (acción “Abrir URL”) o el Terminal (`open "agentstats://
 | Modo oscuro en los atajos rápidos | Automatización (System Events) |
 | Próxima reunión (opcional) | Calendarios |
 
-No hay cuenta ni telemetría. AgentStats lee los registros de los agentes en el Mac y no los envía. Solo usan la red la prueba de velocidad, Homebrew cuando lo utilizas, la consulta periódica de límites mediante tu Claude Code, la búsqueda diaria de versiones nuevas en GitHub, que puedes desactivar, y la IP pública, solo cuando la pides. Al enviar un archivo al móvil, la app lo sirve en la red local solo hasta que se descarga o pasan 10 minutos.
+No hay cuenta ni telemetría. AgentStats lee los registros de los agentes en el Mac y no los envía. Solo usan la red la prueba de velocidad, Homebrew cuando lo utilizas, la consulta periódica de límites mediante tu Claude Code, la búsqueda diaria de versiones nuevas en GitHub, que puedes desactivar, y la IP pública, solo cuando la pides. Al enviar un archivo al móvil, la app lo sirve en la red local solo hasta que se descarga o pasan 10 minutos. Con el widget del iPhone activado, solo van números (ni títulos ni carpetas) a tu iCloud; desactivarlo borra el archivo.
 
 A partir de la 1.18.1 la app tiene una firma fija, para que **los permisos se mantengan entre actualizaciones**. Si vienes de una versión anterior debes concederlos una última vez: si alguno aparece activado y no funciona, quita AgentStats de esa lista con − y vuelve a añadirlo.
 

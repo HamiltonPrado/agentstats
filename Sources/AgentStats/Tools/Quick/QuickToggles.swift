@@ -92,7 +92,7 @@ struct QuickTogglesView: View {
                     Task { await store.toggleDarkMode() }
                 }
                 pill("Ícones", store.iconsShown ? "eye" : "eye.slash", on: !store.iconsShown,
-                     help: store.iconsShown ? "Esconder os ícones da secretária (o Finder reinicia)" : "Mostrar os ícones da secretária") {
+                     help: store.iconsShown ? "Esconder ícones da secretária (o Finder reinicia)" : "Mostrar ícones da secretária") {
                     Task { await store.toggleDesktopIcons() }
                 }
                 pill("Apresentar", "play.rectangle", on: presentation.active,

@@ -29,6 +29,8 @@ done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 # Idiomas: português (a língua do código) e inglês. Sem nenhum dos dois no sistema, fica inglês.
 for lproj in Resources/*.lproj; do cp -R "$lproj" "$APP/Contents/Resources/"; done
+# O script do widget do iPhone (app Scriptable): a app copia-o para o iCloud quando se liga a opção.
+cp Resources/Widget/AgentStats.js "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

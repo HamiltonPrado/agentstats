@@ -26,7 +26,7 @@ final class SpeedTestStore: ObservableObject {
             do {
                 result = try await test()
             } catch {
-                self.error = "Não foi possível concluir o teste. Verifica a ligação e tenta novamente."
+                self.error = "Não consegui concluir o teste. Verifica a ligação e tenta outra vez."
             }
             running = false
         }

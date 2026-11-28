@@ -32,6 +32,8 @@ struct TimeView: View {
                     let left = timer.left(at: context.date)
                     VStack(spacing: DS.sm) {
                         Text(L(Fmt.clock(left))).font(.system(size: 40 * TextSize.current.scale, weight: .light).monospacedDigit())
+                            .contentTransition(.numericText(countsDown: true))
+                            .animation(Motion.ease(0.25), value: Int(left))
                             .frame(maxWidth: .infinity)
                             .accessibilityLabel("Faltam \(Fmt.clock(left))")
                         Bar(value: 1 - left / max(plan.duration, 1), color: plan.phase == .focus || plan.phase == .timer ? .accentColor : Palette.working, height: 4)

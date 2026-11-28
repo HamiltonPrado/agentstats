@@ -46,7 +46,7 @@ struct PortsView: View {
             }
             if store.confirming == listener.pid {
                 let force = store.stubborn.contains(listener.pid)
-                ConfirmBar(text: String(localized: "\(L(force ? "Forçar o fim de" : "Terminar")) \(listener.name) (PID \(String(listener.pid)))? O que não tiver gravado pode perder-se."),
+                ConfirmBar(text: String(localized: "\(L(force ? "Forçar a saída de" : "Terminar")) \(listener.name) (PID \(String(listener.pid)))? O que não tiver gravado pode perder-se."),
                            confirm: force ? "Forçar" : "Terminar",
                            cancel: { store.confirming = nil },
                            action: { Task { await store.terminate(listener, force: force) } })

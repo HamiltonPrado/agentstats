@@ -11,7 +11,8 @@ struct OtherAgentRow: View {
     private var subtitle: String {
         if agent.role == "app" {
             let n = m.sessions.filter { $0.kind == agent.kind && $0.state.isWorking }.count
-            return n > 0 ? String(localized: "\(n) tarefa\(n == 1 ? "" : "s") em curso") : "Aberto, sem tarefas em curso"
+            if n == 1 { return String(localized: "\(n) tarefa em curso") }
+            return n > 1 ? String(localized: "\(n) tarefas em curso") : "Aberto, sem tarefas em curso"
         }
         return agent.cwd.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? String(localized: "PID \(String(agent.pid))")
     }
@@ -35,7 +36,7 @@ struct OtherAgentRow: View {
         .cardStyle()
         .accessibilityElement(children: .combine)
         .contextMenu {
-            Button("Terminar processo… (PID \(String(agent.pid)))", role: .destructive) { ProcessKiller.confirmAndTerminate(pid: agent.pid, name: agent.kind) }
+            Button("Terminar processo (PID \(String(agent.pid)))…", role: .destructive) { ProcessKiller.confirmAndTerminate(pid: agent.pid, name: agent.kind) }
         }
     }
 }

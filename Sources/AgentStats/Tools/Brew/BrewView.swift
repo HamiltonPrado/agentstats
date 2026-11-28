@@ -5,6 +5,9 @@ struct BrewView: View {
     @ObservedObject var store: BrewStore
     @StateObject private var showDependencies = Box(false)
 
+    /// Os nomes dos pacotes, fora da frase traduzida (uma interpolação dentro de outra estragava a chave).
+    static func names(_ packages: [BrewPackage]) -> String { packages.map(\.name).joined(separator: ", ") }
+
     var body: some View {
         VStack(alignment: .leading, spacing: DS.sm) {
             if store.brew == nil && !store.loaded {
@@ -32,7 +35,7 @@ struct BrewView: View {
             }
         } else if store.outdated.count > 1 {
             if store.confirming == .upgradeAll {
-                ConfirmBar(text: String(localized: "Atualizar \(store.outdated.count) pacotes? (\(store.outdated.map(\.name).joined(separator: ", "))) O brew pode atualizar também as dependências."),
+                ConfirmBar(text: String(localized: "Atualizar \(store.outdated.count) pacotes? (\(BrewView.names(store.outdated))) O Homebrew pode atualizar também as dependências."),
                            confirm: "Atualizar", cancel: { store.confirming = nil },
                            action: { Task { await store.perform(.upgradeAll) } })
             } else {
@@ -93,7 +96,7 @@ struct BrewView: View {
             }
             .disabled(store.busy)
             if store.confirming == .upgrade(package) {
-                ConfirmBar(text: String(localized: "Atualizar \(package.name) para \(package.latest)? O brew pode atualizar também as dependências."),
+                ConfirmBar(text: String(localized: "Atualizar \(package.name) para \(package.latest)? O Homebrew pode atualizar também as dependências."),
                            confirm: "Atualizar", cancel: { store.confirming = nil },
                            action: { Task { await store.perform(.upgrade(package)) } })
             } else if store.confirming == .uninstall(package) {

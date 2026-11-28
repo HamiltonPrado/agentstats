@@ -109,6 +109,10 @@ Dans le panneau : ⌘1–8 changent d’onglet, ⌘[ et ⌘] vont au précédent
 
 **Règles « quand… alors… »** (Réglages → Règles) : quand un agent termine, que la batterie passe sous un seuil ou que vous branchez le secteur ou un écran, jouer un son, afficher une alerte, lancer une commande, activer le mode présentation, couper le micro ou organiser la fenêtre. Elles ne sont jamais incluses dans les réglages exportés.
 
+### Widget sur l'iPhone
+
+Avec **Réglages → Général → Widget sur l'iPhone** activé, l'app enregistre les métriques dans iCloud chaque minute, et l'app gratuite [Scriptable](https://scriptable.app) les affiche dans un widget de l'écran d'accueil ou de l'écran verrouillé : CPU, mémoire, température et batterie du Mac, agents au travail et en attente de vous, limites de Claude et de Codex et tokens du jour. Le script ([`Resources/Widget/AgentStats.js`](Resources/Widget/AgentStats.js)) apparaît tout seul dans Scriptable quand elle utilise iCloud. Sans Xcode ni compte développeur. iOS décide quand le widget se met à jour (en général toutes les 5 à 15 minutes) ; quand le Mac dort, il affiche la dernière mesure et son heure.
+
 ### Commandes `agentstats://`
 
 Pour l’app Raccourcis (action « Ouvrir l’URL ») ou le Terminal (`open "agentstats://…"`) :
@@ -138,7 +142,7 @@ Pour l’app Raccourcis (action « Ouvrir l’URL ») ou le Terminal (`open "age
 | Mode sombre des raccourcis rapides | Automatisation (System Events) |
 | Prochaine réunion (optionnel) | Calendriers |
 
-Ni compte ni télémétrie. AgentStats lit les journaux des agents sur le Mac et ne les envoie pas. Le réseau ne sert qu’au test de débit, à Homebrew quand vous l’utilisez, à la consultation périodique des limites par votre Claude Code, à la recherche quotidienne de nouvelles versions sur GitHub, que vous pouvez désactiver, et à l’IP publique, seulement quand vous la demandez. Quand vous envoyez un fichier sur le téléphone, l’app le sert sur le réseau local seulement jusqu’au téléchargement ou pendant 10 minutes.
+Ni compte ni télémétrie. AgentStats lit les journaux des agents sur le Mac et ne les envoie pas. Le réseau ne sert qu’au test de débit, à Homebrew quand vous l’utilisez, à la consultation périodique des limites par votre Claude Code, à la recherche quotidienne de nouvelles versions sur GitHub, que vous pouvez désactiver, et à l’IP publique, seulement quand vous la demandez. Quand vous envoyez un fichier sur le téléphone, l’app le sert sur le réseau local seulement jusqu’au téléchargement ou pendant 10 minutes. Avec le widget iPhone activé, seuls des nombres (ni titres ni dossiers) vont dans votre iCloud ; le désactiver supprime le fichier.
 
 À partir de la 1.18.1, l’application a une signature fixe afin que **les autorisations persistent entre les mises à jour**. Depuis une version antérieure, il faut les accorder une dernière fois : si l’une semble activée sans fonctionner, retirez AgentStats de la liste avec − puis ajoutez-le à nouveau.
 

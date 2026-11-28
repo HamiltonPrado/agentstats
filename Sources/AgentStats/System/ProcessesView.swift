@@ -100,7 +100,7 @@ struct ProcRow: View {
 
     @ViewBuilder private func actions(_ running: AppInfo.Entry) -> some View {
         Button("Terminar \(running.name ?? p.name)…") { ProcessKiller.confirmAndTerminate(pid: p.pid, name: running.name ?? p.name) }
-        Button("Forçar terminação…", role: .destructive) { ProcessKiller.confirmAndTerminate(pid: p.pid, name: running.name ?? p.name, force: true) }
+        Button("Forçar saída…", role: .destructive) { ProcessKiller.confirmAndTerminate(pid: p.pid, name: running.name ?? p.name, force: true) }
         Divider()
         Button("Copiar PID (\(String(p.pid)))") { ClipboardStore.shared.copy("\(p.pid)") }
     }

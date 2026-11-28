@@ -29,7 +29,7 @@ struct TodayUsage: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "Hoje, \(Fmt.tokens(t.total)) tokens") + (usage.todayCost >= 0.01 ? String(localized: ", cerca de \(Fmt.usd(usage.todayCost)) em API") : ""))
+            .accessibilityLabel(String(localized: "Hoje: \(Fmt.tokens(t.total)) tokens") + (usage.todayCost >= 0.01 ? String(localized: ", cerca de \(Fmt.usd(usage.todayCost)) em API") : ""))
             .accessibilityHint(expanded ? "Esconde a semana" : "Mostra os últimos 7 dias e os projetos")
 
             if let b = budget { budgetRow(b) }

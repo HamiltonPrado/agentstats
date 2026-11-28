@@ -3,6 +3,13 @@ import SwiftUI
 // As peças comuns das Definições (grupos, linhas, limites) e a lógica dos perfis e da ordem das métricas.
 // No ficheiro principal ficam só as secções.
 extension SettingsView {
+    /// Com a Scriptable no iCloud, o script aparece sozinho; sem ela, abre-se na app Ficheiros.
+    var widgetHowTo: String {
+        FileManager.default.fileExists(atPath: WidgetExport.scriptableFolder.path)
+            ? L("No iPhone: abre a Scriptable, o script \"AgentStats\" já lá está. Junta um widget Scriptable e escolhe-o.")
+            : L("No iPhone: instala a Scriptable e volta a ligar esta opção. Ou abre iCloud Drive → AgentStats na app Ficheiros e partilha o AgentStats.js para a Scriptable.")
+    }
+
     /// `title` nil: o primeiro grupo de uma secção com o mesmo nome do separador não repete o título.
     func group<C: View>(_ title: String?, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: DS.sm) {

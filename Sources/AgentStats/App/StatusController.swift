@@ -93,7 +93,9 @@ final class StatusController: NSObject, NSPopoverDelegate {
         let m = monitor
         if let recording = CaptureStore.shared.menuBarText { return String(localized: "AgentStats, a gravar o ecrã, \(recording). Clicar para parar") }
         var parts = ["AgentStats"]
-        if m.needsAttentionCount > 0 { parts.append(String(localized: "\(m.needsAttentionCount) agente\(m.needsAttentionCount == 1 ? "" : "s") precisa\(m.needsAttentionCount == 1 ? "" : "m") de ti")) }
+        let waiting = m.needsAttentionCount
+        if waiting == 1 { parts.append(String(localized: "\(waiting) agente precisa de ti")) }
+        if waiting > 1 { parts.append(String(localized: "\(waiting) agentes precisam de ti")) }
         parts.append(String(localized: "\(m.workingCount) de \(m.liveAgentCount) agentes a trabalhar"))
         if !m.activeAlerts.isEmpty { parts.append(m.activeAlerts.map(\.kind.label).joined(separator: " e ")) }
         parts.append(String(localized: "CPU \(Fmt.pct(m.cpu.total))"))

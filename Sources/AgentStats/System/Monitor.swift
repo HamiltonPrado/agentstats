@@ -286,7 +286,29 @@ final class Monitor {
         checkBudgetAndSummary()
         updateAgentAwake()
         recordMinute()
+        exportForWidget()
         onUpdate?()
+    }
+
+    // MARK: Widget do iPhone
+
+    @ObservationIgnored private var lastWidgetExport = Date.distantPast
+
+    /// De minuto a minuto, só com a opção ligada (e nunca com os dados inventados das capturas).
+    private func exportForWidget(now: Date = Date()) {
+        guard !demoMode, WidgetExport.enabled, now.timeIntervalSince(lastWidgetExport) >= WidgetExport.interval else { return }
+        lastWidgetExport = now
+        let metrics = WidgetExport.metrics(from: self, now: now)
+        Task {
+            _ = await WidgetExport.write(metrics)
+            WidgetExport.syncScript()
+        }
+    }
+
+    /// Ao ligar a opção: escreve logo, sem esperar pelo minuto seguinte.
+    func exportForWidgetNow() {
+        lastWidgetExport = .distantPast
+        exportForWidget()
     }
 
     // MARK: Histórico de 24 h

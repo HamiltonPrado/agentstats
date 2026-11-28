@@ -162,7 +162,7 @@ struct SessionCard: View {
         }
         if let p = session.process {
             Divider()
-            Button("Terminar agente… (PID \(String(p.pid)))", role: .destructive) { ProcessKiller.confirmAndTerminate(pid: p.pid, name: session.title) }
+            Button("Terminar agente (PID \(String(p.pid)))…", role: .destructive) { ProcessKiller.confirmAndTerminate(pid: p.pid, name: session.title) }
         }
     }
 }

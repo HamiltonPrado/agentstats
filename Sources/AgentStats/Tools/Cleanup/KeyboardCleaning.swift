@@ -272,7 +272,7 @@ final class CleaningModeStore: ObservableObject {
         }
         // Com entrada segura as teclas passam ao lado de qualquer filtro: seria um bloqueio a fingir.
         guard !environment.secureInput() else {
-            message = "Uma app tem a entrada segura ligada (um campo de password ou o Terminal), por isso as teclas passavam. Fecha-a e tenta de novo."
+            message = "Uma app tem a entrada segura ligada (um campo de password ou o Terminal), por isso as teclas passavam. Fecha-a e tenta outra vez."
             return
         }
 

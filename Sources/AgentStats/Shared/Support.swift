@@ -42,7 +42,7 @@ enum ProcessKiller {
         }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = L(force ? String(localized: "Forçar a terminação de \(name)?") : String(localized: "Terminar \(name)?"))
+        alert.messageText = L(force ? String(localized: "Forçar a saída de \(name)?") : String(localized: "Terminar \(name)?"))
         alert.informativeText = force
             ? String(localized: "O processo (PID \(pid)) é terminado de imediato. O trabalho que não estiver guardado perde-se.")
             : String(localized: "É pedido ao processo (PID \(pid)) que termine. O trabalho que não estiver guardado pode perder-se.")

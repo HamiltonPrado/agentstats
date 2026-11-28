@@ -109,6 +109,10 @@ Dentro do painel: ⌘1–8 mudam de separador, ⌘[ e ⌘] vão para o anterior 
 
 **Regras “quando… então…”** (Definições → Regras): quando um agente termina, a bateria desce de um valor, ligas a corrente ou um monitor, toca um som, mostra um aviso, corre um comando, liga o modo apresentação, silencia o microfone ou organiza a janela. Não entram no exportar das definições.
 
+### Widget no iPhone
+
+Com **Definições → Geral → Widget no iPhone** ligado, a app grava as métricas no iCloud de minuto a minuto, e a app gratuita [Scriptable](https://scriptable.app) mostra-as num widget no ecrã principal ou no ecrã bloqueado: CPU, memória, temperatura e bateria do Mac, agentes a trabalhar e à tua espera, limites do Claude e do Codex e tokens de hoje. O script ([`Resources/Widget/AgentStats.js`](Resources/Widget/AgentStats.js)) aparece sozinho na Scriptable quando ela usa o iCloud. Sem Xcode nem conta de programador. O iOS decide quando atualiza o widget (normalmente de 5 em 5 a 15 em 15 minutos); com o Mac a dormir, mostra a última leitura e a hora dela.
+
 ### Comandos `agentstats://`
 
 Para a app Atalhos (ação “Abrir URL”) ou o Terminal (`open "agentstats://…"`):
@@ -138,7 +142,7 @@ Para a app Atalhos (ação “Abrir URL”) ou o Terminal (`open "agentstats://�
 | Modo escuro nos atalhos rápidos | Automação (System Events) |
 | Próxima reunião (opcional) | Calendários |
 
-Não há conta nem telemetria. O AgentStats lê os registos dos agentes no Mac e não os envia. Só há rede no teste de velocidade, no Homebrew quando o usas, na consulta periódica dos limites, feita pelo teu Claude Code, na procura diária de versões novas no GitHub, que podes desligar, e no IP público, só quando o pedes. Ao enviar um ficheiro para o telemóvel, a app serve-o na rede local só até ser descarregado ou até passarem 10 minutos.
+Não há conta nem telemetria. O AgentStats lê os registos dos agentes no Mac e não os envia. Só há rede no teste de velocidade, no Homebrew quando o usas, na consulta periódica dos limites, feita pelo teu Claude Code, na procura diária de versões novas no GitHub, que podes desligar, e no IP público, só quando o pedes. Ao enviar um ficheiro para o telemóvel, a app serve-o na rede local só até ser descarregado ou até passarem 10 minutos. Com o widget do iPhone ligado, só números (nada de títulos nem pastas) vão para o teu iCloud; desligar apaga o ficheiro.
 
 A partir da 1.18.1 a app tem uma assinatura fixa, para **as permissões se manterem entre atualizações**. Ao vires de uma versão anterior tens de as dar uma última vez: se alguma aparecer ligada e não funcionar, tira o AgentStats dessa lista com − e volta a juntá-lo.
 

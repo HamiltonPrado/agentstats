@@ -28,7 +28,7 @@ struct TemperatureCard: View {
                 withAnimation(Motion.ease(0.2)) { expanded.value.toggle() }
             } label: {
                 HStack(spacing: DS.xs) {
-                    Text(L(expanded.value ? "Esconder sensores" : String(localized: "Ver os \(t.sensors.count) sensores")))
+                    Text(L(expanded.value ? "Esconder sensores" : String(localized: "Mostrar os \(t.sensors.count) sensores")))
                     Image(systemName: "chevron.down").rotationEffect(.degrees(expanded.value ? 180 : 0))
                 }
                 .font(DS.meta).modifier(AccentText())

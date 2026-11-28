@@ -72,6 +72,9 @@ struct SystemView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L(d.title)).font(DS.meta).foregroundStyle(Color.text2).lineLimit(1).minimumScaleFactor(0.75)
                 Text(L(d.value)).font(DS.figure).foregroundStyle(d.valueColor).lineLimit(1).minimumScaleFactor(0.8)
+                    // Os números mudam a cada amostra: rolam em vez de saltar (sem animação com "Reduzir movimento").
+                    .contentTransition(.numericText())
+                    .animation(Motion.ease(0.25), value: d.value)
                 Text(L(d.sub)).font(DS.meta.monospacedDigit()).foregroundStyle(Color.text3).lineLimit(1).minimumScaleFactor(0.75)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -83,7 +86,7 @@ struct SystemView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(d.title): \(d.value), \(d.sub)")
-        .accessibilityHint("Mostra o detalhe")
+        .accessibilityHint(String(localized: "Mostra o detalhe: \(L(d.title))"))
         .accessibilityAddTraits(isSel ? .isSelected : [])
     }
 
@@ -112,7 +115,7 @@ struct SystemView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Rede: download \(Fmt.rate(m.network.downPerSec)), upload \(Fmt.rate(m.network.upPerSec))")
-        .accessibilityHint("Mostra o detalhe")
+        .accessibilityHint(String(localized: "Mostra o detalhe: \(L("Rede"))"))
     }
 
     // MARK: Detalhe (o gráfico principal do separador)
@@ -147,7 +150,7 @@ struct SystemView: View {
                 }
             }
             .frame(height: 20)
-            .help("Utilização de cada núcleo")
+            .help("Utilização por núcleo")
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Utilização por núcleo")
             .accessibilityValue(L(m.cpu.cores.map(Fmt.pct).joined(separator: ", ")))
@@ -227,7 +230,7 @@ struct SystemView: View {
                 StatRow(label: "Utilização atual", value: Fmt.pct(g))
                 StatRow(label: "Máximo no último minuto", value: Fmt.pct(m.gpuHistory.values.max() ?? 0))
             }
-        } else { unavailable("GPU", "cube", "Não foi possível ler a utilização da GPU") }
+        } else { unavailable("GPU", "cube", "Não consegui ler a utilização da GPU") }
     }
 
     private var diskDetail: some View {
@@ -440,8 +443,8 @@ struct SystemView: View {
                 }
                 .controlSize(.small)
                 .disabled(speed.running)
-                .help("Cloudflare · cerca de 32 MB por teste; medições podem ser recolhidas de forma agregada")
-                .accessibilityHint("Envia aproximadamente 32 MB para medir a ligação através do Cloudflare")
+                .help("Cloudflare · cerca de 32 MB por teste. O Cloudflare pode guardar os resultados, de forma agregada.")
+                .accessibilityHint("Envia cerca de 32 MB para medir a ligação através do Cloudflare")
             }
         }
         .task {

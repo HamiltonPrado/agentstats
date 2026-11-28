@@ -85,7 +85,7 @@ struct DayChart: View {
             }
             if vals.count > 1 {
                 Sparkline(values: vals, maxValue: maxValue, color: .secondary).frame(height: 32)
-                    .accessibilityLabel("\(title) no histórico de até sete dias")
+                    .accessibilityLabel("\(title) nos últimos 7 dias de histórico")
                     .accessibilityValue(vals.max().map { String(localized: "máximo \(format($0))") } ?? "")
                 HStack {
                     Text(L(samples.first.map { Self.hour($0.t) } ?? "")).font(DS.meta.monospacedDigit()).foregroundStyle(Color.text3)

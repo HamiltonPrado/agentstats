@@ -209,7 +209,7 @@ struct RulesSettings: View {
                     TextField("Texto do aviso", text: $text.value).textFieldStyle(.roundedBorder)
                 case "command":
                     TextField("Comando (zsh)", text: $text.value).textFieldStyle(.roundedBorder).font(DS.body.monospaced())
-                    note("Corre como tu, no zsh. Só regras criadas aqui: não vêm nas definições importadas.")
+                    note("Corre como tu, no zsh. As regras com comandos nunca vêm nas definições importadas.")
                 case "window":
                     Picker("Janela", selection: $window.value) {
                         ForEach(WindowAction.allCases.filter { !$0.changesDisplay }) { Text(L($0.title)).tag($0.rawValue) }

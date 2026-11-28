@@ -36,6 +36,8 @@ struct SettingsView: View {
     @AppStorage(TabLayout.shortcutsKey) var tabShortcuts = false
     @ObservedObject var hook = ClaudeHookStore.shared
     @ObservedObject var updates = UpdateStore.shared
+    @AppStorage(WidgetExport.enabledKey) var widgetExport = false
+    @StateObject var widgetNote = Box<String?>(nil)
     @StateObject var login = Box(SMAppService.mainApp.status == .enabled)
     @StateObject var loginErr = Box<String?>(nil)
     @StateObject var savedProfile = Box<String?>(nil)
@@ -211,7 +213,7 @@ struct SettingsView: View {
                         Button("Exportar…") { Task { transferNote.value = await SettingsFiles.exportSettings() } }.controlSize(.small)
                         Button("Importar…") { Task { transferNote.value = await SettingsFiles.importSettings(into: m) } }.controlSize(.small)
                     }
-                    row("arrow.down.circle", "Procurar versões novas", "Uma vez por dia, no GitHub", Binding(
+                    row("arrow.down.circle", "Procurar atualizações", "Uma vez por dia, no GitHub", Binding(
                         get: { updates.enabled }, set: { updates.enabled = $0 }))
                 }
             }
@@ -239,6 +241,33 @@ struct SettingsView: View {
                 }
             }
             .onAppear { hook.refresh() }
+            group("Widget no iPhone") {
+                VStack(alignment: .leading, spacing: DS.md) {
+                    row("iphone", "Métricas no iCloud", "Para um widget da app Scriptable, de minuto a minuto", Binding(
+                        get: { widgetExport },
+                        set: { on in
+                            widgetExport = on
+                            if on {
+                                m.exportForWidgetNow()
+                                WidgetExport.syncScript()
+                                widgetNote.value = WidgetExport.bundledScript == nil ? L("Não consegui pôr o script no iCloud.") : nil
+                            } else {
+                                WidgetExport.remove()
+                                widgetNote.value = nil
+                            }
+                        }))
+                    if widgetExport {
+                        note(widgetNote.value ?? widgetHowTo,
+                             more: "Só vão números (CPU, memória, temperatura, bateria, agentes, tokens e limites): nada de títulos nem pastas. Desligar apaga o ficheiro do iCloud.")
+                        HStack {
+                            Spacer()
+                            textLink("Mostrar no Finder", color: .accentColor) { Finder.reveal([WidgetExport.destination()]) }
+                        }
+                    } else if !WidgetExport.iCloudAvailable {
+                        note("O iCloud Drive não está ligado neste Mac.", color: .attentionText)
+                    }
+                }
+            }
             group("Energia") {
                 VStack(alignment: .leading, spacing: DS.md) {
                     row("terminal", "Acordado com agentes a trabalhar",
@@ -475,7 +504,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: DS.lg) {
             group(nil) {
                 VStack(alignment: .leading, spacing: DS.md) {
-                    row("cpu", "CPU alta", "Notifica após 20 s acima do limite", bm.cpuAlertEnabled)
+                    row("cpu", "CPU alta", "Alerta após 20 s acima do limite", bm.cpuAlertEnabled)
                     if m.cpuAlertEnabled {
                         limit("Limite da CPU", bm.cpuThreshold, in: 0.5...0.99, step: 0.01) { Fmt.pct($0) }
                     }

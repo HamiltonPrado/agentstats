@@ -109,6 +109,10 @@ Inside the panel: ⌘1–8 switch tabs, ⌘[ and ⌘] go to the previous and nex
 
 **“When… then…” rules** (Settings → Rules): when an agent finishes, the battery drops below a level, or you plug in power or a display, play a sound, show a notification, run a command, turn on presentation mode, mute the microphone or arrange the window. They're never included in exported settings.
 
+### iPhone widget
+
+With **Settings → General → iPhone widget** on, the app writes the metrics to iCloud every minute, and the free [Scriptable](https://scriptable.app) app shows them in a Home Screen or Lock Screen widget: the Mac's CPU, memory, temperature and battery, agents working and waiting for you, Claude and Codex limits, and today's tokens. The script ([`Resources/Widget/AgentStats.js`](Resources/Widget/AgentStats.js)) shows up in Scriptable on its own when it uses iCloud. No Xcode or developer account needed. iOS decides when the widget refreshes (usually every 5 to 15 minutes); while the Mac sleeps, it shows the last reading and when it was taken.
+
 ### `agentstats://` commands
 
 For the Shortcuts app (“Open URL” action) or Terminal (`open "agentstats://…"`):
@@ -138,7 +142,7 @@ For the Shortcuts app (“Open URL” action) or Terminal (`open "agentstats://�
 | Dark mode in quick toggles | Automation (System Events) |
 | Next meeting (optional) | Calendars |
 
-There is no account and no telemetry. AgentStats reads agent logs on your Mac and does not send them. The network is used only by the speed test, by Homebrew when you use it, by the periodic limits check made through your Claude Code, by the daily check for new versions on GitHub, which you can turn off, and by the public IP, only when you ask for it. When you send a file to your phone, the app serves it on the local network only until it's downloaded or 10 minutes pass.
+There is no account and no telemetry. AgentStats reads agent logs on your Mac and does not send them. The network is used only by the speed test, by Homebrew when you use it, by the periodic limits check made through your Claude Code, by the daily check for new versions on GitHub, which you can turn off, and by the public IP, only when you ask for it. When you send a file to your phone, the app serves it on the local network only until it's downloaded or 10 minutes pass. With the iPhone widget on, only numbers (no titles or folders) go to your iCloud; turning it off deletes the file.
 
 Starting with 1.18.1 the app has a fixed signature, so **permissions persist across updates**. When coming from an earlier version you need to grant them one last time: if one looks enabled but does not work, remove AgentStats from that list with − and add it again.
 
