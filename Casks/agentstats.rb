@@ -2,8 +2,8 @@
 #   brew tap hamiltonprado/agentstats https://github.com/HamiltonPrado/agentstats
 #   brew install --cask agentstats
 cask "agentstats" do
-  version "1.21"
-  sha256 "591a1e7d64afa65603af473e0bd81bcc8ef850d0efd8ef12e44ff5ce47bc9977"
+  version "1.22"
+  sha256 "bb87c51dee4d88f93862c23ad8f369df0e8092a1103f0fc8b6f1bf97492cf68f"
 
   url "https://github.com/HamiltonPrado/agentstats/releases/download/v#{version}/AgentStats.zip"
   name "AgentStats"
