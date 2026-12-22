@@ -49,7 +49,7 @@ struct TodayUsage: View {
 
     private func budgetRow(_ b: (spent: Double, amount: Double, period: Budget.Period)) -> some View {
         let fraction: Double = b.amount > 0 ? b.spent / b.amount : 0
-        let color: Color = fraction >= 1 ? Palette.attention : fraction >= 0.8 ? Palette.waiting : Color.accentColor
+        let color: Color = fraction >= 1 ? Palette.attention : fraction >= 0.8 ? Palette.waiting : Color.appAccent
         let label: String = String(localized: "Orçamento \(b.period.short)")
         let value: String = "~" + Fmt.usd(b.spent) + " de " + Fmt.usd(b.amount)
         return VStack(alignment: .leading, spacing: DS.xs) {
@@ -81,7 +81,7 @@ struct TodayUsage: View {
                             .font(.system(size: 9 * TextSize.current.scale).monospacedDigit()).foregroundStyle(Color.text3)
                             .lineLimit(1).minimumScaleFactor(0.7)
                         RoundedRectangle(cornerRadius: 2)
-                            .fill(isToday ? Color.accentColor : Color.secondary.opacity(0.45))
+                            .fill(isToday ? Color.appAccent : Color.secondary.opacity(0.45))
                             .frame(height: max(2, 40 * Double(d.total.total) / Double(maxTotal)))
                         Text(L(Self.weekday(d.day))).font(DS.meta).foregroundStyle(isToday ? Color.primary : Color.text3)
                     }

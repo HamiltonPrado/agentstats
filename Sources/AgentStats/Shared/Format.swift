@@ -70,21 +70,23 @@ enum Fmt {
         let s = Int(t)
         let d = s / 86400, h = (s % 86400) / 3600, m = (s % 3600) / 60
         if d > 0 { return "\(d)d \(h)h" }
-        if h > 0 { return "\(h)h \(m)m" }
-        return "\(m)m"
+        return minutes(h * 60 + m)
     }
     static func ago(_ date: Date) -> String {
         let s = Int(Date().timeIntervalSince(date))
         if s < 5 { return "agora" }
-        if s < 60 { return String(localized: "há \(s)s") }
+        if s < 60 { return String(localized: "há \(s) s") }
         if s < 3600 { return String(localized: "há \(s / 60) min") }
-        return String(localized: "há \(s / 3600)h")
+        return String(localized: "há \(s / 3600) h")
     }
-    /// "claude-opus-5-5" → "Opus 5.5"; "claude-sonnet-4-5-20250929" → "Sonnet 4.5"
+    /// "claude-opus-5-5" → "Opus 5.5"; "claude-sonnet-4-5-20250929" → "Sonnet 4.5"; "gpt-5.2-codex" → "GPT-5.2 Codex"
     static func model(_ m: String?) -> String? {
         guard let m else { return nil }
         let parts = m.replacingOccurrences(of: "claude-", with: "").components(separatedBy: "-")
             .filter { !($0.count >= 8 && $0.allSatisfy(\.isNumber)) }
+        if parts.first?.lowercased() == "gpt", parts.count > 1 {
+            return (["GPT-" + parts[1]] + parts.dropFirst(2).map(\.capitalized)).joined(separator: " ")
+        }
         let words = parts.filter { !$0.allSatisfy(\.isNumber) }.map { $0.capitalized }
         let version = parts.filter { $0.allSatisfy(\.isNumber) }.joined(separator: ".")
         return (words + (version.isEmpty ? [] : [version])).joined(separator: " ")
@@ -98,7 +100,7 @@ enum Fmt {
         let (h, m, s) = f.count == 3 ? (f[0], f[1], f[2]) : (0, f.first ?? 0, f.count > 1 ? f[1] : 0)
         if days > 0 { return "\(days)d \(h)h" }
         if h > 0 { return String(localized: "\(h)h \(m)min") }
-        if m > 0 { return "\(m)min" }
-        return "\(s)s"
+        if m > 0 { return String(localized: "\(m) min") }
+        return "\(s) s"
     }
 }

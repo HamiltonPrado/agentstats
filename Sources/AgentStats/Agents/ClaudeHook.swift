@@ -20,6 +20,12 @@ enum ClaudeHook {
     }
 
     static let marker = "--hook"
+    /// O hook que responde a pedidos de autorização (opção à parte, desligada de origem).
+    static let permissionMarker = "--hook-permission"
+    static let notification = "Notification"
+    static let permission = "PermissionRequest"
+    /// Quanto tempo um pedido espera no painel, em segundos. Passado isso continua no Claude Code.
+    static let permissionTimeout = 3600
 
     /// Troca o ficheiro de uma vez (nunca fica meio escrito), com o ficheiro novo já nascido com `mode`.
     static func write(_ data: Data, to url: URL, mode: Int16) throws {
@@ -34,7 +40,7 @@ enum ClaudeHook {
         }
     }
 
-    static func command(executable: String) -> String {
+    static func command(executable: String, marker: String = marker) -> String {
         "'" + executable.replacingOccurrences(of: "'", with: "'\\''") + "' \(marker) 2>/dev/null || true"
     }
 
@@ -57,36 +63,41 @@ enum ClaudeHook {
         return path
     }
 
-    static func ourCommands(_ settings: [String: Any]) -> [String] {
-        let groups = (settings["hooks"] as? [String: Any])?["Notification"] as? [Any] ?? []
+    static func ourCommands(_ settings: [String: Any], event: String = notification) -> [String] {
+        let groups = (settings["hooks"] as? [String: Any])?[event] as? [Any] ?? []
         return groups.flatMap { group -> [String] in
             ((group as? [String: Any])?["hooks"] as? [Any] ?? []).compactMap { ($0 as? [String: Any])?["command"] as? String }
         }.filter(isOurs)
     }
 
-    static func state(settings: [String: Any]?, claudeExists: Bool, exists: (String) -> Bool) -> State {
+    static func state(settings: [String: Any]?, event: String = notification, claudeExists: Bool, exists: (String) -> Bool) -> State {
         guard claudeExists else { return .noClaude }
         guard let settings else { return .off }
-        let ours = ourCommands(settings)
+        let ours = ourCommands(settings, event: event)
         guard !ours.isEmpty else { return .off }
         return ours.contains { executable(in: $0).map(exists) ?? false } ? .on : .stale
     }
 
     /// Junta o hook (ou repara um que aponta para outro sítio). As outras entradas ficam.
-    static func installing(_ settings: [String: Any], executable: String) -> [String: Any] {
-        var copy = removing(settings)
+    static func installing(_ settings: [String: Any], event: String = notification, executable: String) -> [String: Any] {
+        var copy = removing(settings, event: event)
         var hooks = copy["hooks"] as? [String: Any] ?? [:]
-        var groups = hooks["Notification"] as? [Any] ?? []
-        groups.append(["hooks": [["type": "command", "command": command(executable: executable)]]])
-        hooks["Notification"] = groups
+        var groups = hooks[event] as? [Any] ?? []
+        var entry: [String: Any] = ["type": "command", "command": command(executable: executable)]
+        if event == permission {
+            entry["command"] = command(executable: executable, marker: permissionMarker)
+            entry["timeout"] = permissionTimeout
+        }
+        groups.append(["hooks": [entry]])
+        hooks[event] = groups
         copy["hooks"] = hooks
         return copy
     }
 
     /// Tira só as entradas do AgentStats; grupos e chaves que fiquem vazios saem também.
-    static func removing(_ settings: [String: Any]) -> [String: Any] {
+    static func removing(_ settings: [String: Any], event: String = notification) -> [String: Any] {
         var copy = settings
-        guard var hooks = copy["hooks"] as? [String: Any], let groups = hooks["Notification"] as? [Any] else { return copy }
+        guard var hooks = copy["hooks"] as? [String: Any], let groups = hooks[event] as? [Any] else { return copy }
         var kept: [Any] = []
         for group in groups {
             guard var g = group as? [String: Any], let list = g["hooks"] as? [Any] else { kept.append(group); continue }
@@ -95,7 +106,7 @@ enum ClaudeHook {
             g["hooks"] = rest
             kept.append(g)
         }
-        if kept.isEmpty { hooks["Notification"] = nil } else { hooks["Notification"] = kept }
+        if kept.isEmpty { hooks[event] = nil } else { hooks[event] = kept }
         if hooks.isEmpty { copy["hooks"] = nil } else { copy["hooks"] = hooks }
         return copy
     }
@@ -113,7 +124,11 @@ final class ClaudeHookStore: ObservableObject {
     static let shared = ClaudeHookStore(environment: Environment())
 
     @Published private(set) var state: ClaudeHook.State = .off
+    /// Aprovar no painel: `.on` só com o hook `PermissionRequest` desta app instalado.
+    @Published private(set) var approvals: ClaudeHook.State = .off
     @Published private(set) var message: String?
+    /// Liga e desliga a escuta dos pedidos, conforme o que está mesmo no ficheiro.
+    var onApprovals: ((Bool) -> Void)?
     private let environment: Environment
     private var demo = false
 
@@ -135,9 +150,14 @@ final class ClaudeHookStore: ObservableObject {
         guard !demo else { return }
         let claude = FileManager.default.fileExists(atPath: environment.claudeDir.path)
         switch read() {
-        case .failure: state = claude ? .unreadable : .noClaude
-        case .success(let json): state = ClaudeHook.state(settings: json, claudeExists: claude, exists: environment.exists)
+        case .failure:
+            state = claude ? .unreadable : .noClaude
+            approvals = state
+        case .success(let json):
+            state = ClaudeHook.state(settings: json, claudeExists: claude, exists: environment.exists)
+            approvals = ClaudeHook.state(settings: json, event: ClaudeHook.permission, claudeExists: claude, exists: environment.exists)
         }
+        onApprovals?(approvals == .on)
         forgetEventsIfOff()
     }
 
@@ -151,7 +171,11 @@ final class ClaudeHookStore: ObservableObject {
         }
     }
 
-    func set(_ on: Bool) {
+    func set(_ on: Bool) { set(on, event: ClaudeHook.notification) }
+
+    func setApprovals(_ on: Bool) { set(on, event: ClaudeHook.permission) }
+
+    private func set(_ on: Bool, event: String) {
         guard !demo else { return }
         message = nil
         // Lê outra vez agora: o Claude Code pode ter mudado o ficheiro desde que o ecrã o mostrou.
@@ -161,7 +185,8 @@ final class ClaudeHookStore: ObservableObject {
             return
         }
         let before = current ?? [:]
-        let after = on ? ClaudeHook.installing(before, executable: environment.executable) : ClaudeHook.removing(before)
+        let after = on ? ClaudeHook.installing(before, event: event, executable: environment.executable)
+            : ClaudeHook.removing(before, event: event)
         do {
             try FileManager.default.createDirectory(at: environment.claudeDir, withIntermediateDirectories: true)
             // A cópia é do ficheiro tal como estava, byte a byte, e só o utilizador a lê (pode ter chaves em `env`).
@@ -182,5 +207,6 @@ final class ClaudeHookStore: ObservableObject {
     func loadDemo() {
         demo = true
         state = .on
+        approvals = ProcessInfo.processInfo.environment["AGENTSTATS_FAKE_APPROVAL"] != nil ? .on : .off
     }
 }

@@ -76,3 +76,76 @@ import Testing
         #expect(DiskReader.rate(now: 10, before: 1_000, seconds: 2) == 0)
     }
 }
+
+@Suite struct SystemProcessTests {
+    @Test func systemPiecesAreToldApartFromCommands() {
+        #expect(ProcessReader.isSystem(path: "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer"))
+        #expect(ProcessReader.isSystem(path: "/usr/libexec/logd"))
+        #expect(!ProcessReader.isSystem(path: "/usr/bin/python3"))
+        #expect(!ProcessReader.isSystem(path: "/opt/homebrew/bin/node"))
+        #expect(!ProcessReader.isSystem(path: ""))
+    }
+}
+
+@Suite struct BarReadingsTests {
+    private func r(_ cpu: Double, down: Double = 0, gpu: Double? = nil, ram: Double = 0) -> BarReadings {
+        BarReadings(cpu: cpu, ram: ram, gpu: gpu, temp: nil, up: 0, down: down)
+    }
+
+    @Test func showsTheAverageOfTheWholeWindowNotTheLastSample() throws {
+        var a = BarAverage()
+        let first = a.add(r(0.5), interval: 0.7, window: 4)
+        #expect(first?.cpu == 0.5)   // a primeira sai logo
+        let early = a.add(r(0.9, down: 100, gpu: 1, ram: 0.3), interval: 2, window: 4)
+        #expect(early == nil)
+        let last = a.add(r(0.1, down: 300, gpu: 0, ram: 0.6), interval: 2, window: 4)
+        let shown = try #require(last)
+        #expect(abs(shown.cpu - 0.5) < 1e-9)
+        #expect(abs(shown.down - 200) < 1e-9)
+        #expect(shown.gpu == 0.5)
+        #expect(shown.ram == 0.6)    // a memória é a de agora
+    }
+
+    @Test func longerSamplesWeighMoreAndEmptyOnesNothing() throws {
+        var a = BarAverage()
+        _ = a.add(r(0), interval: 1, window: 0)
+        let empty = a.add(r(1), interval: 0, window: 4)
+        #expect(empty == nil)
+        _ = a.add(r(1), interval: 1, window: 4)
+        let last = a.add(r(0), interval: 3, window: 4)
+        let shown = try #require(last)
+        #expect(abs(shown.cpu - 0.25) < 1e-9)
+    }
+
+    @Test func theBarFollowsThePanelWhenOpen() {
+        #expect(BarAverage.window(refresh: 2, panelOpen: true) == 0)
+        #expect(BarAverage.window(refresh: 1, panelOpen: false) == 2)
+        #expect(BarAverage.window(refresh: 2, panelOpen: false) == 4)
+        #expect(BarAverage.window(refresh: 5, panelOpen: false) == 5)
+    }
+
+    @Test func gpuIsTheAverageOfManyReadings() async throws {
+        final class Source: @unchecked Sendable {   // só é lida na fila do GPUSampler
+            var n = 0
+            func next() -> Double? { n += 1; return n % 2 == 0 ? 1 : 0 }
+        }
+        let source = Source()
+        let g = GPUSampler(reader: { source.next() })
+        #expect(g.average(continuous: true) == 0)     // uma só leitura
+        try await Task.sleep(for: .seconds(1.3))
+        let mean = try #require(g.average(continuous: false))
+        #expect(mean > 0.2 && mean < 0.8)
+        #expect(GPUSampler(reader: { nil }).average(continuous: false) == nil)
+    }
+
+    @Test func readingsTakenTooCloseTogetherAreNotMeasuredAgain() async {
+        let sampler = Sampler()
+        let ask = SampleRequest(temps: false, battery: false, agents: false, usage: false, energy: false, disabled: ["disk", "gpu"])
+        let a = await sampler.sample(ask)
+        let b = await sampler.sample(ask)
+        #expect(a.interval == 0 && b.interval == 0)
+        try? await Task.sleep(for: .seconds(0.6))
+        let c = await sampler.sample(ask)
+        #expect(c.interval >= 0.5)
+    }
+}

@@ -36,7 +36,8 @@
 - Sessions with project, model, subagents, and status: working, waiting, or needing approval. Click one to return to the app where it runs.
 - Recognizes Claude Code, Codex, Copilot, Cursor Agent, OpenCode, Antigravity, Aider, Goose, Gemini CLI, and Amp. Detail depends on what each one logs on your Mac.
 - **Plan limits** for Claude and Codex, with reset times, alerts at 75% (or the level you choose), at 90%, and on reset, and when they run out at the current pace.
-- **One-click Claude Code hook** (Settings → General): approval requests arrive right away instead of being inferred from processes.
+- **One-click Claude Code hook** (Settings → Claude Code): approval requests arrive right away instead of being inferred from processes.
+- **Approve or decline Claude Code requests from the panel** (Settings → Claude Code, off by default): you see the whole command and decide without going to the terminal, where you can still answer. Each approval counts only once, your decisions are kept in a log on this Mac only, and Claude Code's deny rules still apply.
 - **Tokens and estimated API cost** by session, day, and project for Claude Code, Codex, Copilot, and OpenCode. Cost appears only for models with known prices and is not what you pay on a subscription.
 - Notifications when a long task finishes or an agent needs you, with reminders while it keeps waiting.
 - **Cost budget** per day or week, with alerts at 80% and 100%, a **weekly summary** notification, and **usage export to CSV**.
@@ -44,7 +45,7 @@
 ### System and processes
 
 - CPU, memory, GPU, temperatures, network, disk, and battery, with up to 7 days of history and alerts.
-- The top 5 processes by CPU and memory, which you can quit with a right-click. On battery: the apps that used the most energy since unplugging, and battery health and cycles over the months.
+- The top 5 processes by CPU and memory, which you can quit with a right-click or the “…” menu. On battery: the apps that used the most energy since unplugging, and battery health and cycles over the months.
 - Apps using the most energy, heaviest processes, and largest folders.
 - Disk by category, with the colors and units macOS uses. It is measured by folder when the card opens, so it is approximate.
 - Manual speed test through Cloudflare: about **32 MB per test**; measurements may be collected in aggregate.
@@ -99,11 +100,11 @@
 
 ### Make it yours
 
-Configurable menu bar, tabs of your choice (which ones, in what order, and which one opens first), ⌥⌘1 to ⌥⌘8 shortcuts for each, alert limits with any value, global shortcut, profiles, theme, color, width, text size, keep awake (for a set time or while agents are working), launch at login, and support for VoiceOver and Reduce Motion. The interface is in English and Portuguese: it follows your Mac's language, or choose one in Settings → General.
+Configurable menu bar (agents, CPU, memory, GPU, temperature, network, battery, and the most used Claude and Codex plan limit), tabs of your choice (which ones, in what order, and which one opens first), ⌥⌘1 to ⌥⌘8 shortcuts for each, alert limits with any value, global shortcut, profiles, theme, color, width, text size, keep awake (for a set time or while agents are working), launch at login, and support for VoiceOver and Reduce Motion. The interface is in English and Portuguese: it follows your Mac's language, or choose one in Settings → General.
 
 It behaves like other menu bar icons: right-click opens a menu with the tabs, quick toggles, Settings, and Quit, and clicking outside the panel, including on the desktop, closes it.
 
-Inside the panel: ⌘1–8 switch tabs, ⌘[ and ⌘] go to the previous and next one, ⌘, opens Settings (in its own window, with export and import for another Mac), and ⌘W closes.
+Inside the panel: ⌘K searches any tool, tab or action (Pomodoro, screenshots, reading the screen, arranging windows…) and, as you type, agent sessions, snippets and clipboard history too, ⌘1–8 switch tabs, ⌘[ and ⌘] go to the previous and next one, ⌘, opens Settings (in its own window, with export and import for another Mac), and ⌘W closes.
 
 **Front app's shortcuts:** hold ⌘ for a second (or ⌃⌥/) to see the keyboard shortcuts of the app you're using.
 
@@ -111,7 +112,7 @@ Inside the panel: ⌘1–8 switch tabs, ⌘[ and ⌘] go to the previous and nex
 
 ### iPhone widget
 
-With **Settings → General → iPhone widget** on, the app writes the metrics to iCloud every minute, and the free [Scriptable](https://scriptable.app) app shows them in a Home Screen or Lock Screen widget: the Mac's CPU, memory, temperature and battery, agents working and waiting for you, Claude and Codex limits, and today's tokens. The script ([`Resources/Widget/AgentStats.js`](Resources/Widget/AgentStats.js)) shows up in Scriptable on its own when it uses iCloud. No Xcode or developer account needed. iOS decides when the widget refreshes (usually every 5 to 15 minutes); while the Mac sleeps, it shows the last reading and when it was taken.
+With **Settings → iPhone → Metrics in iCloud** on, the app writes the metrics to iCloud every minute, and the free [Scriptable](https://scriptable.app) app shows them in a Home Screen or Lock Screen widget: the Mac's CPU, memory, temperature and battery, agents working and waiting for you, Claude and Codex limits, and today's tokens. The script ([`Resources/Widget/AgentStats.js`](Resources/Widget/AgentStats.js)) shows up in Scriptable on its own when it uses iCloud. No Xcode or developer account needed. iOS decides when the widget refreshes (usually every 5 to 15 minutes); while the Mac sleeps, it shows the last reading and when it was taken.
 
 ### `agentstats://` commands
 

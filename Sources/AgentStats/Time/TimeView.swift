@@ -3,13 +3,15 @@ import SwiftUI
 struct TimeView: View {
     @ObservedObject var timer: TimerStore
     @ObservedObject var clock: WorldClockStore
+    @ObservedObject private var meetings = MeetingsStore.shared
     @StateObject private var search = Box("")
     @StateObject private var minutes = Box<Double>(10)
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.md) {
             timerCard
-            MeetingCard(store: .shared)
+            // Só aparece depois de ligado ao Calendário (nas Definições → Painel); antes era só um convite.
+            if meetings.enabled && meetings.allowed { MeetingCard(store: meetings) }
             AppUsageCard(store: .shared)
             clockCard
         }
@@ -36,14 +38,14 @@ struct TimeView: View {
                             .animation(Motion.ease(0.25), value: Int(left))
                             .frame(maxWidth: .infinity)
                             .accessibilityLabel("Faltam \(Fmt.clock(left))")
-                        Bar(value: 1 - left / max(plan.duration, 1), color: plan.phase == .focus || plan.phase == .timer ? .accentColor : Palette.working, height: 4)
+                        Bar(value: 1 - left / max(plan.duration, 1), color: plan.phase == .focus || plan.phase == .timer ? .appAccent : Palette.working, height: 4)
                     }
                 }
                 HStack(spacing: DS.sm) {
                     Button(timer.pausedLeft == nil ? "Pausa" : "Continuar") { timer.pauseOrResume() }
                     Button("Parar", role: .destructive) { timer.stop() }
-                    Spacer()
                 }
+                .frame(maxWidth: .infinity)   // ao centro, por baixo do tempo
                 .controlSize(.small)
             } else {
                 Text("Temporizador").font(DS.body.weight(.medium))
@@ -56,7 +58,7 @@ struct TimeView: View {
                 HStack(spacing: DS.sm) {
                     Stepper(String(localized: "\(Int(minutes.value)) min"), value: $minutes.value, in: 1...240, step: 1).font(DS.body)
                     Spacer()
-                    Button("Começar") { timer.startTimer(minutes: minutes.value) }.controlSize(.small)
+                    Button("Começar") { timer.startTimer(minutes: minutes.value) }.prominentPill()
                 }
                 Divider().opacity(0.5)
                 HStack {
@@ -65,7 +67,7 @@ struct TimeView: View {
                         Text("25 min de foco, 5 de pausa; a cada 4, 15 min").font(DS.meta).foregroundStyle(Color.text3)
                     }
                     Spacer()
-                    Button("Começar") { timer.startPomodoro() }.controlSize(.small)
+                    Button("Começar") { timer.startPomodoro() }.prominentPill()
                 }
                 note("Enquanto corre, o tempo aparece na barra de menus. No fim, toca e avisa.")
             }
@@ -84,7 +86,7 @@ struct TimeView: View {
                 }
             }
             if clock.zones.isEmpty { note("Junta as cidades das pessoas com quem trabalhas.") }
-            TextField("Juntar cidade (ex.: Tóquio, New York)", text: $search.value)
+            TextField("Juntar cidade (ex.: Tóquio, Nova Iorque)", text: $search.value)
                 .textFieldStyle(.roundedBorder).font(DS.body)
             ForEach(WorldClock.search(search.value), id: \.identifier) { z in
                 Button {
@@ -92,7 +94,7 @@ struct TimeView: View {
                     search.value = ""
                 } label: {
                     HStack {
-                        Text(L(WorldClock.city(z))).font(DS.body)
+                        Text(WorldClock.city(z)).font(DS.body)
                         Text(L(z.identifier)).font(DS.meta).foregroundStyle(Color.text3)
                         Spacer()
                         Image(systemName: "plus").font(DS.meta)
@@ -110,7 +112,7 @@ struct TimeView: View {
             .compactMap { $0 }.map { L($0) }.joined(separator: " · ")
         return HStack(spacing: DS.sm) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(L(WorldClock.city(z))).font(DS.body)
+                Text(WorldClock.city(z)).font(DS.body)
                 Text(L(note)).font(DS.meta).foregroundStyle(Color.text3)
             }
             Spacer()

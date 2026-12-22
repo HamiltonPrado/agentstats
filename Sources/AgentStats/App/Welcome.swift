@@ -70,7 +70,7 @@ struct WelcomeView: View {
 
     private func tip(_ symbol: String, _ title: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: DS.md) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(Color.accentColor).frame(width: 28)
+            Image(systemName: symbol).font(.title3).foregroundStyle(Color.appAccent).frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(L(title)).font(DS.body.weight(.medium))
                 Text(L(text)).font(DS.meta).foregroundStyle(Color.text2).fixedSize(horizontal: false, vertical: true)

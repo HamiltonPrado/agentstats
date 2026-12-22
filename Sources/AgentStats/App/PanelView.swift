@@ -46,8 +46,13 @@ struct PanelView: View {
     @AppStorage(TabLayout.orderKey) private var tabOrder = ""
     @AppStorage(TabLayout.hiddenKey) private var hiddenTabs = ""
     var forcedTab: Tab? = nil
+    /// Para as capturas: a paleta de comandos aberta.
+    var forcedPalette = false
     var scrollable = true
     @StateObject private var contentHeight = Box<CGFloat>(300)
+    /// A paleta de comandos (⌘K) aberta no lugar do conteúdo.
+    @StateObject private var palette = Box(false)
+    @StateObject private var updateCopied = Box(false)
     static var width: CGFloat { PanelWidth.current.points }
     static let maxContentHeight: CGFloat = 480
 
@@ -62,20 +67,35 @@ struct PanelView: View {
                 .background { keyboardShortcuts }
             if !m.activeAlerts.isEmpty { AlertBanner(alerts: m.activeAlerts).padding(.horizontal, DS.md).padding(.bottom, DS.sm) }
             if !stuckApps.stuck.isEmpty { UnresponsiveBanner(store: stuckApps).padding(.horizontal, DS.md).padding(.bottom, DS.sm) }
-            if tab != .settings { tabBar.padding(.horizontal, DS.md).padding(.bottom, DS.md) }
             Divider().opacity(0.6)
-            if scrollable {
+            if palette.value || forcedPalette {
+                CommandPalette(commands: PaletteCatalog.all(go: { select($0) }, close: { AppState.controller?.closePanel() }),
+                               content: PaletteCatalog.content(sessions: m.sessions, clipboard: .shared),
+                               initialQuery: forcedPalette ? ProcessInfo.processInfo.environment["AGENTSTATS_PALETTE_QUERY"] ?? "" : "",
+                               dismiss: { palette.value = false })
+            } else if scrollable {
                 ScrollView {
                     content.padding(DS.md)
                         .background(GeometryReader { g in
                             Color.clear.preference(key: ContentHeightKey.self, value: g.size.height)
                         })
+                        // Espaço para o esbatido de baixo: no fim do scroll, o último cartão lê-se inteiro.
+                        .padding(.bottom, contentHeight.value > Self.maxContentHeight ? DS.md : 0)
                 }
                 // Sem barra de scroll visível: com "Mostrar barras de deslocamento: Sempre" (ou um rato
                 // ligado) a barra ocupava ~14 pt à direita e o conteúdo ficava encostado à esquerda.
                 // O scroll continua a funcionar com trackpad e roda do rato.
                 .scrollIndicators(.never)
                 .frame(height: min(max(contentHeight.value, 80), Self.maxContentHeight))
+                // Quando há mais para baixo, o conteúdo esbate-se antes da barra de separadores em vez
+                // de ficar cortado rente a ela (parecia que passava por baixo).
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: contentHeight.value > Self.maxContentHeight ? 24 : 0)
+                    }
+                }
                 .onPreferenceChange(ContentHeightKey.self) { h in
                     let snapped = (h / 8).rounded(.up) * 8
                     if snapped != contentHeight.value { contentHeight.value = snapped }
@@ -83,22 +103,26 @@ struct PanelView: View {
             } else {
                 content.padding(DS.md)
             }
+            // Os separadores em baixo, numa barra flutuante, como uma dock.
+            if tab != .settings && !palette.value && !forcedPalette { tabBar.padding(.horizontal, DS.md).padding(.top, DS.sm).padding(.bottom, DS.sm) }
             if updates.available != nil {
                 Divider().opacity(0.6)
                 updateBar
             }
-            Divider().opacity(0.6)
-            footer
         }
         // As fontes da escala DS são lidas quando cada vista se desenha: ao mudar o tamanho do texto,
         // reconstrói-se o painel para todas as vistas as voltarem a ler.
-        .id(textSizeRaw)
+        // O mesmo para a cor de destaque (`Color.appAccent`).
+        .id(textSizeRaw + accentHex)
         .frame(width: (PanelWidth(rawValue: panelWidthRaw) ?? .normal).points)
         .environment(\.agentAccentColor, accentColor)
+        // Uma regra para os botões: pílulas. Os que têm estilo próprio (ícones, links, mosaicos) não mudam.
+        .buttonStyle(PillButtonStyle())
         .tint(accentColor)
         // Opaco: com a translucidez do popover, o fundo ficava cinzento sobre janelas escuras.
         // Já arredondado como o popover, que não garante recortar o conteúdo; só a seta fica translúcida.
-        .background(RoundedRectangle(cornerRadius: DS.rPanel, style: .continuous).fill(Color.panel))
+        // Vidro: o painel deixa passar um pouco do material da popover (desfocado), sem perder o contraste do texto.
+        .background(RoundedRectangle(cornerRadius: DS.rPanel, style: .continuous).fill(Color.panel.opacity(DS.panelOpacity)))
         .preferredColorScheme(selectedTheme.colorScheme)
     }
 
@@ -112,7 +136,7 @@ struct PanelView: View {
         case .capture: CaptureView(store: .shared)
         case .time: TimeView(timer: .shared, clock: .shared)
         case .tools: ToolsView()
-        case .settings: SettingsView()
+        case .settings: SettingsInPanel()
         }
     }
 
@@ -124,14 +148,33 @@ struct PanelView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 // O nome do separador: a barra só tem ícones.
-                Text(L(tab.title)).font(DS.title)
+                Text(L(tab.title)).font(.system(size: 15 * TextSize.current.scale, weight: .semibold))
                 statusLine
             }
-            Spacer()
+            // Primeiro o título e o estado, depois o espaço livre (senão o Spacer ficava com metade).
+            .layoutPriority(1)
+            Spacer(minLength: DS.xs)
             if tab == .settings {
                 IconButton(systemName: "xmark", help: "Fechar definições") { storedTab = .agents }
             } else {
+                IconButton(systemName: palette.value ? "xmark" : "magnifyingglass",
+                           help: palette.value ? "Fechar a procura" : "Procurar ferramentas e ações  ⌘K") { palette.value.toggle() }
                 IconButton(systemName: "gearshape", help: "Definições  ⌘,") { AppState.controller?.openSettings() }
+                // O que estava no rodapé (uma linha inteira para dois ícones) passa para este menu.
+                Menu {
+                    Button("Abrir Monitor de Atividade") {
+                        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
+                    }
+                    Divider()
+                    Button("Sair do AgentStats") { NSApp.terminate(nil) }.keyboardShortcut("q")
+                } label: {
+                    Image(systemName: "ellipsis").font(DS.body)
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .tint(Color.text2)
+                .frame(width: 24, height: 24)
+                .help("Mais")
+                .accessibilityLabel(L("Mais"))
             }
         }
         .padding(.horizontal, DS.md).padding(.top, DS.md).padding(.bottom, DS.md)
@@ -146,12 +189,49 @@ struct PanelView: View {
             : working > 0 ? (working == 1 ? String(localized: "\(working) agente a trabalhar") : String(localized: "\(working) agentes a trabalhar"), .working)
             : waiting > 0 ? (String(localized: "\(waiting) à tua espera"), .waiting)
             : ("Nenhum agente a trabalhar", .idle)
-        var line = text + " · CPU " + Fmt.pct(m.cpu.total)
-        if let t = m.temps?.cpuMax { line += " · " + Fmt.num(t, 0) + "°" }
-        return HStack(spacing: DS.sm) {
-            StatusDot(kind)
-            Text(L(line)).font(DS.meta.monospacedDigit()).foregroundStyle(Color.text2).lineLimit(1)
+        // Ao lado do estado, o que o separador aberto não mostra: no Sistema a CPU e a temperatura
+        // já estão nos cartões, por isso aí vai há quanto tempo o Mac está ligado, e o chip (era o rodapé).
+        var vitals = "CPU " + Fmt.pct(m.cpu.total)
+        if let t = m.temps?.cpuMax { vitals += " · " + Fmt.num(t, 0) + "°" }
+        if tab == .system {
+            vitals = String(localized: "ligado há \(Fmt.duration(m.uptime))") + " · " + m.machine.replacingOccurrences(of: "Apple ", with: "")
         }
+        // Clicável: com agentes leva aos Agentes (o que precisa de ti está no topo); sem nenhum, ao Sistema.
+        let destination: Tab = kind == .idle ? .system : .agents
+        return Button { palette.value = false; select(destination) } label: {
+            HStack(spacing: DS.sm) {
+                // Só o estado dos agentes vai no "chip" com a cor dele; a CPU e a temperatura ficam ao lado, neutras.
+                HStack(spacing: 5) {
+                    StatusDot(kind)
+                    Text(L(text)).font(DS.meta.weight(.medium))
+                        .foregroundStyle(kind == .attention ? Color.attentionText : kind == .working ? Color.workingText : Color.text2)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .background(Capsule().fill(kind == .idle ? DS.raised : kind.color.opacity(effectiveScheme == .dark ? 0.2 : 0.12)))
+                .fixedSize()            // o estado lê-se sempre inteiro; o que encolhe é a CPU ao lado
+                .layoutPriority(1)
+                // Com pouco espaço, encolhe por passos (sem "…"): tudo, só a primeira parte, nada.
+                ViewThatFits(in: .horizontal) {
+                    Text(vitals)
+                    Text(vitals.components(separatedBy: " · ").first ?? vitals)
+                    // No Sistema, o mais curto ainda diz algo: há quanto tempo está ligado, com um ícone.
+                    HStack(spacing: 3) {
+                        Image(systemName: "power").imageScale(.small)
+                        Text(Fmt.duration(m.uptime))
+                    }
+                    .help(String(localized: "ligado há \(Fmt.duration(m.uptime))"))
+                    .opacity(tab == .system ? 1 : 0)
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .font(DS.meta.monospacedDigit()).foregroundStyle(Color.text3).lineLimit(1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // Já no sítio: não se clica, mas também não se desativa (o `disabled` desbotava o aviso "precisa de ti").
+        .allowsHitTesting(tab != destination || palette.value)
+        .help(L(destination == .agents ? "Ver os agentes" : "Ver o sistema"))
     }
 
     // MARK: Teclado
@@ -166,6 +246,7 @@ struct PanelView: View {
             Button("") { step(tabs, by: -1) }.keyboardShortcut("[", modifiers: .command)
             Button("") { step(tabs, by: 1) }.keyboardShortcut("]", modifiers: .command)
             Button("") { AppState.controller?.openSettings() }.keyboardShortcut(",", modifiers: .command)
+            Button("") { palette.value.toggle() }.keyboardShortcut("k", modifiers: .command)
             Button("") { AppState.controller?.closePanel() }.keyboardShortcut("w", modifiers: .command)
             Button("") { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: .command)
         }
@@ -192,16 +273,17 @@ struct PanelView: View {
                     // Só o ícone, numa caixa fixa: os símbolos têm larguras diferentes e assim ficam todos
                     // centrados. O ponto de estado fica sobreposto, sem mexer na centragem.
                     Image(systemName: t.icon)
-                        .font(.system(size: 14 * TextSize.current.scale, weight: .medium))
-                        .frame(width: 20, height: 20)
+                        .font(.system(size: 15 * TextSize.current.scale, weight: tab == t ? .semibold : .regular))
+                        .frame(width: 22, height: 22)
                         .overlay(alignment: .topTrailing) {
                             if t == .agents, let kind = agentsBadge {
-                                StatusDot(kind, size: 6).offset(x: 6, y: -1)
+                                StatusDot(kind, size: 7).offset(x: 6, y: -2)
                             }
                         }
-                        .foregroundStyle(tab == t ? Color.primary : Color.text2)
-                        .frame(maxWidth: .infinity).frame(height: 28)
-                        .segmentFill(tab == t, scheme: effectiveScheme, lifted: true)
+                        .foregroundStyle(tab == t ? accentColor : Color.text2)
+                        .frame(maxWidth: .infinity).frame(height: 34)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(tab == t ? accentColor.opacity(effectiveScheme == .dark ? 0.22 : 0.14) : .clear))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -212,7 +294,13 @@ struct PanelView: View {
                 .accessibilityAddTraits(tab == t ? .isSelected : [])
             }
         }
-        .segmentTrack()
+        .padding(4)
+        .background(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(DS.card)
+                .shadow(color: DS.cardShadow, radius: 8, y: 2)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(DS.cardEdge, lineWidth: 0.5))
     }
 
     private var agentsBadge: StatusKind? {
@@ -228,7 +316,7 @@ struct PanelView: View {
     @ViewBuilder private var updateBar: some View {
         if let r = updates.available {
             HStack(spacing: DS.sm) {
-                Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+                Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.appAccent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Versão \(r.version) disponível").font(DS.body.weight(.medium))
                     if UpdateCheck.installedWithHomebrew {
@@ -238,7 +326,9 @@ struct PanelView: View {
                 }
                 Spacer(minLength: DS.xs)
                 if UpdateCheck.installedWithHomebrew {
-                    Button("Copiar") { updates.copyBrewCommand() }
+                    Button { updates.copyBrewCommand(); flash(updateCopied) } label: {
+                        if updateCopied.value { Label(L("Copiado"), systemImage: "checkmark") } else { Text("Copiar") }
+                    }
                         .help("Copia o comando para o colares no Terminal")
                 }
                 Button("Novidades") { updates.openPage() }
@@ -251,19 +341,6 @@ struct PanelView: View {
     }
 
     // MARK: Rodapé
-
-    private var footer: some View {
-        HStack(spacing: DS.xs) {
-            Text("\(m.machine.replacingOccurrences(of: "Apple ", with: "")) · ligado há \(Fmt.duration(m.uptime))")
-                .font(DS.meta).foregroundStyle(Color.text3)
-            Spacer()
-            IconButton(systemName: "waveform.path.ecg", help: "Abrir Monitor de Atividade") {
-                NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
-            }
-            IconButton(systemName: "power", help: "Sair do AgentStats") { NSApp.terminate(nil) }
-        }
-        .padding(.horizontal, DS.md).padding(.vertical, DS.xs)
-    }
 }
 
 private struct ContentHeightKey: PreferenceKey {

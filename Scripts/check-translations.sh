@@ -26,7 +26,7 @@ for f in glob.glob(sys.argv[1] + "/*.stringsdata"):
 # As frases passadas a L("…") e às funções abaixo não são extraídas pelo compilador: procuram-se no código.
 source = "".join(open(f, encoding="utf-8").read() for f in glob.glob("Sources/**/*.swift", recursive=True))
 # Também as funções da app que traduzem o texto que recebem (note, textLink, os argumentos `more:`).
-for lit in re.findall(r'(?:\b(?:L|note|textLink)\(|more: )"((?:[^"\\]|\\.)*)"', source):
+for lit in re.findall(r'(?:\b(?:L|note|textLink)\(|(?:more|title|subtitle|footer): )"((?:[^"\\]|\\.)*)"', source):
     if "\\(" in lit:   # interpolação: não é uma chave fixa
         continue
     try:

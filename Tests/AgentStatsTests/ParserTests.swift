@@ -29,13 +29,14 @@ struct FormattingTests {
     @Test(arguments: [
         ("claude-opus-5-5", "Opus 5.5"),
         ("claude-sonnet-4-5-20250929", "Sonnet 4.5"),   // a data no fim é descartada
+        ("gpt-5.2-codex", "GPT-5.2 Codex"), ("gpt-5.5", "GPT-5.5"),
     ])
     func model(_ raw: String, _ expected: String) {
         #expect(Fmt.model(raw) == expected)
     }
 
     @Test(arguments: [
-        ("02-22:16:01", "2d 22h"), ("01:02:03", "1h 2min"), ("20:29", "20min"), ("00:05", "5s"),
+        ("02-22:16:01", "2d 22h"), ("01:02:03", "1h 2min"), ("20:29", "20 min"), ("00:05", "5 s"),
     ])
     func etime(_ raw: String, _ expected: String) {
         #expect(Fmt.etime(raw) == expected)

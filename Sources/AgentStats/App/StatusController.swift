@@ -12,7 +12,6 @@ final class StatusController: NSObject, NSPopoverDelegate {
     /// O painel só existe enquanto está aberto: fechado, o SwiftUI não o recalcula a cada amostra.
     private let host = NSHostingController(rootView: AnyView(EmptyView()))
     private var lastIconSignature = ""
-    private var lastIconUpdate = Date.distantPast
     private var cancellables = Set<AnyCancellable>()
     private let hotKey = GlobalHotKey()
     private let tabKeys = TabHotKeys()
@@ -40,6 +39,7 @@ final class StatusController: NSObject, NSPopoverDelegate {
 
         // Atualiza o ícone quando há novas amostras ou quando as definições mudam
         monitor.onUpdate = { [weak self] in self?.updateIcon() }
+        ApprovalStore.shared.onChange = { [weak monitor] in monitor?.approvalsChanged() }
         CaptureStore.shared.onChange = { [weak self] in self?.updateIcon() }
         TimerStore.shared.onChange = { [weak self] in self?.updateIcon() }
         MicMuteStore.shared.onChange = { [weak self] in self?.updateIcon() }
@@ -98,9 +98,9 @@ final class StatusController: NSObject, NSPopoverDelegate {
         if waiting > 1 { parts.append(String(localized: "\(waiting) agentes precisam de ti")) }
         parts.append(String(localized: "\(m.workingCount) de \(m.liveAgentCount) agentes a trabalhar"))
         if !m.activeAlerts.isEmpty { parts.append(m.activeAlerts.map(\.kind.label).joined(separator: " e ")) }
-        parts.append(String(localized: "CPU \(Fmt.pct(m.cpu.total))"))
-        parts.append(String(localized: "memória \(Fmt.pct(m.memory.usage))"))
-        if let t = m.temps?.cpuMax { parts.append(String(localized: "temperatura \(Fmt.num(t, 0)) graus")) }
+        parts.append(String(localized: "CPU \(Fmt.pct(m.bar.cpu))"))
+        parts.append(String(localized: "memória \(Fmt.pct(m.bar.ram))"))
+        if let t = m.bar.temp { parts.append(String(localized: "temperatura \(Fmt.num(t, 0)) graus")) }
         return parts.joined(separator: ", ")
     }
 
@@ -108,12 +108,11 @@ final class StatusController: NSObject, NSPopoverDelegate {
     private func iconSignature() -> String {
         let d = UserDefaults.standard
         let m = monitor
-        // Os 3 primeiros campos são "urgentes" (redesenham logo); os restantes no máximo de 4 em 4 s.
+        // Os números vêm de `m.bar`, que já só muda de 4 em 4 s: qualquer mudança aqui redesenha logo.
         // Construída passo a passo, com tipos explícitos: um único array literal com tantas expressões
         // condicionais fazia o compilador do Xcode 16 desistir da verificação de tipos.
         var parts: [String] = []
         if let recording = CaptureStore.shared.menuBarText { return "gravar:" + recording }
-        // O temporizador muda a cada segundo: fica nos campos "urgentes" para se ver logo.
         parts.append((m.activeAlerts.isEmpty ? "" : "!") + (TimerStore.shared.menuBarText ?? "") + (MicMuteStore.shared.muted ? "mic" : "") + (MeetingsStore.shared.menuBarText ?? "") + (PresentationMode.shared.active ? "apr" : ""))
         parts.append(String(m.needsAttentionCount))
         parts.append(MenuBarMetric.agents.isOn ? "\(m.workingCount)/\(m.liveAgentCount)" : "")
@@ -122,17 +121,20 @@ final class StatusController: NSObject, NSPopoverDelegate {
         parts.append(MenuBarStyle.current.rawValue)
         parts.append(Pref.bool(MenuBarDrawer.colorDotKey, false) ? "cor" : "")
         parts.append(item.button?.effectiveAppearance.name.rawValue ?? "")
-        if MenuBarStyle.current == .graphs { parts.append("\(m.cpuHistory.values.count)-\(m.cpu.total)") }
-        if MenuBarMetric.cpu.isOn { parts.append(Fmt.pct(m.cpu.total)) }
-        if MenuBarMetric.ram.isOn { parts.append(Fmt.pct(m.memory.usage)) }
-        if MenuBarMetric.gpu.isOn, let g = m.gpu { parts.append(Fmt.pct(g)) }
-        if MenuBarMetric.temp.isOn, let t = m.temps?.cpuMax { parts.append(String(format: "%.0f", t)) }
+        if MenuBarStyle.current == .graphs { parts.append("\(m.bar)") }
+        if MenuBarMetric.cpu.isOn { parts.append(Fmt.pct(m.bar.cpu)) }
+        if MenuBarMetric.ram.isOn { parts.append(Fmt.pct(m.bar.ram)) }
+        if MenuBarMetric.gpu.isOn, let g = m.bar.gpu { parts.append(Fmt.pct(g)) }
+        if MenuBarMetric.temp.isOn, let t = m.bar.temp { parts.append(String(format: "%.0f", t)) }
         if MenuBarMetric.net.isOn {
-            let up: String = Fmt.rate(m.network.upPerSec, short: true)
-            let down: String = Fmt.rate(m.network.downPerSec, short: true)
+            let up: String = Fmt.rate(m.bar.up, short: true)
+            let down: String = Fmt.rate(m.bar.down, short: true)
             parts.append(up + down)
         }
         if MenuBarMetric.battery.isOn, let b = m.battery { parts.append(Fmt.pct(b.percent) + (b.isCharging ? "c" : "")) }
+        if MenuBarMetric.limits.isOn {
+            for l in m.planLimits { if let w = l.tightest { parts.append(w.id + Fmt.pct(w.usedPercent / 100)) } }
+        }
         return parts.joined(separator: "|")
     }
 
@@ -141,11 +143,7 @@ final class StatusController: NSObject, NSPopoverDelegate {
         let sig = iconSignature()
         item.button?.setAccessibilityLabel(spokenSummary())
         guard sig != lastIconSignature else { return }
-        // Estado dos agentes e alertas mudam o ícone logo; os números (CPU, rede…) no máximo de 4 em 4 s.
-        let urgent = sig.split(separator: "|").prefix(3) != lastIconSignature.split(separator: "|").prefix(3)
-        guard urgent || Date().timeIntervalSince(lastIconUpdate) >= 3.9 else { return }
         lastIconSignature = sig
-        lastIconUpdate = Date()
         item.button?.image = MenuBarDrawer.image(monitor, appearance: item.button?.effectiveAppearance,
                                                 recording: CaptureStore.shared.menuBarText, timer: TimerStore.shared.menuBarText,
                                                 micMuted: MicMuteStore.shared.muted, meeting: MeetingsStore.shared.menuBarText,
@@ -157,6 +155,20 @@ final class StatusController: NSObject, NSPopoverDelegate {
     func focusSession(id: String) {
         popover.performClose(nil)
         monitor.focus(sessionID: id)
+    }
+
+    /// Com um pedido por responder nessa sessão, abre o painel com ele no topo. Senão, vai para o agente.
+    func openFromNotification(session id: String) {
+        let store = ApprovalStore.shared
+        guard store.requests.contains(where: { $0.transcript == id }) else { return focusSession(id: id) }
+        store.spotlight = id
+        UserDefaults.standard.set(Tab.agents.rawValue, forKey: Self.tabKey)
+        if popover.isShown {
+            // Refaz-se: sai do ⌘K e volta ao topo.
+            host.rootView = AnyView(PanelView().id(UUID()).environment(monitor))
+        } else {
+            present()
+        }
     }
 
     /// Fecha o painel e traz para a frente a app do agente.
@@ -185,14 +197,13 @@ final class StatusController: NSObject, NSPopoverDelegate {
     func openSettings() {
         popover.performClose(nil)
         if settingsWindow == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 680),
-                             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-            w.title = L("Definições do AgentStats")
+            // Separadores na barra, como as definições do Safari: a janela muda de altura com cada um.
+            let tabs = SettingsTabsController(monitor: monitor)
+            let w = NSWindow(contentViewController: tabs)
+            w.styleMask = [.titled, .closable, .miniaturizable]
+            w.toolbarStyle = .preference
             w.isReleasedWhenClosed = false
-            w.contentMinSize = NSSize(width: 420, height: 420)
-            w.contentViewController = NSHostingController(rootView: SettingsWindowContent().environment(monitor))
-            w.setFrameAutosaveName("AgentStatsSettings")
-            if !w.setFrameUsingName("AgentStatsSettings") { w.center() }
+            w.center()   // a altura vem de cada separador; não se guarda o tamanho
             settingsWindow = w
         }
         NSApp.activate()
@@ -289,6 +300,7 @@ final class StatusController: NSObject, NSPopoverDelegate {
         outsideClicks = nil
         host.rootView = AnyView(EmptyView())
         monitor.panelOpen = false
+        ApprovalStore.shared.spotlight = nil
     }
 }
 

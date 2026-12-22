@@ -37,25 +37,25 @@ enum QRMaker {
 struct QRMakerCard: View {
     @StateObject private var text = Box("")
     @StateObject private var note = Box<String?>(nil)
+    @StateObject private var copied = Box(false)
+    /// Fechado por defeito: usa-se pouco e ocupava meio separador.
+    @AppStorage("capture.qrOpen") private var open = false
 
     var body: some View {
         let image = QRMaker.image(text.value)
         VStack(alignment: .leading, spacing: DS.sm) {
-            Text("Gerar código QR").font(DS.body.weight(.medium))
-            TextField("Link ou texto", text: $text.value).textFieldStyle(.roundedBorder).font(DS.body)
-            if let image {
-                HStack(alignment: .top, spacing: DS.md) {
-                    QRImage(image: image)
-                    VStack(alignment: .leading, spacing: DS.sm) {
-                        Button("Copiar imagem") { copy(image) }.controlSize(.small)
-                        Button("Guardar PNG…") { Task { await save(image) } }.controlSize(.small)
-                        if let n = note.value { AgentStats.note(n, color: .text2) }
-                    }
+            Button { withAnimation(Motion.ease(0.18)) { open.toggle() } } label: {
+                HStack {
+                    Text("Gerar código QR").font(DS.body.weight(.medium))
+                    Spacer()
+                    Image(systemName: "chevron.right").font(DS.meta.weight(.semibold)).foregroundStyle(Color.text3)
+                        .rotationEffect(.degrees(open ? 90 : 0))
                 }
-            } else if Data(text.value.utf8).count > QRMaker.maxBytes {
-                AgentStats.note("Texto demasiado longo para um QR que se leia bem.", color: .text2)
+                .contentShape(Rectangle())
             }
-            AgentStats.note("Aponta a câmara do telemóvel. Feito neste Mac, sem rede.")
+            .buttonStyle(.plain)
+            .accessibilityValue(L(open ? "Aberto" : "Fechado"))
+            if open { content(image) }
         }
         .cardStyle()
         .onAppear {
@@ -68,9 +68,28 @@ struct QRMakerCard: View {
         }
     }
 
+    @ViewBuilder private func content(_ image: CGImage?) -> some View {
+            TextField("Link ou texto", text: $text.value).textFieldStyle(.roundedBorder).font(DS.body)
+            if let image {
+                HStack(alignment: .top, spacing: DS.md) {
+                    QRImage(image: image)
+                    VStack(alignment: .leading, spacing: DS.sm) {
+                        Button { copy(image); flash(copied) } label: {
+                            if copied.value { Label(L("Copiado"), systemImage: "checkmark") } else { Text("Copiar imagem") }
+                        }
+                        .prominentPill()
+                        Button("Guardar PNG…") { Task { await save(image) } }
+                        if let n = note.value { AgentStats.note(n, color: .text2) }
+                    }
+                }
+            } else if Data(text.value.utf8).count > QRMaker.maxBytes {
+                AgentStats.note("Texto demasiado longo para um QR que se leia bem.", color: .text2)
+            }
+            AgentStats.note("Aponta a câmara do telemóvel. Feito neste Mac, sem rede.")
+    }
+
     private func copy(_ image: CGImage) {
         ClipboardStore.shared.copy(image: NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height)))
-        note.value = L("Copiado")
     }
 
     private func save(_ image: CGImage) async {

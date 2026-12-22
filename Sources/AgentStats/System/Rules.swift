@@ -169,59 +169,78 @@ struct RulesSettings: View {
         ("presentationOn", "Ligar o modo apresentação"), ("presentationOff", "Desligar o modo apresentação"),
         ("mute", "Silenciar o microfone"), ("window", "Organizar a janela da frente")]
 
+    /// As regras que existem e um cartão para criar uma nova, no estilo das outras secções das Definições.
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.lg) {
-            VStack(alignment: .leading, spacing: DS.sm) {
-                Text("Regras").font(DS.body.weight(.medium))
-                if store.rules.isEmpty { note("Ainda não há regras. Cria uma em baixo.") }
-                ForEach(store.rules) { rule in
-                    HStack(alignment: .top, spacing: DS.sm) {
-                        Toggle("", isOn: Binding(get: { rule.enabled }, set: { on in
-                            if let i = store.rules.firstIndex(where: { $0.id == rule.id }) { store.rules[i].enabled = on }
-                        })).toggleStyle(.switch).controlSize(.mini).labelsHidden()
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(String(localized: "Quando: \(rule.trigger.title)")).font(DS.body)
-                            Text(String(localized: "Então: \(rule.action.title)")).font(DS.meta).foregroundStyle(Color.text2).lineLimit(2)
-                        }
-                        Spacer()
-                        IconButton(systemName: "trash", help: "Apagar") { store.rules.removeAll { $0.id == rule.id } }
-                    }
-                }
-                if let r = store.lastRun { note(r, color: .text2) }
+        SettingsCard(title: "Regras", footer: store.lastRun) {
+            if store.rules.isEmpty {
+                Text("Ainda não há regras. Cria uma em baixo.").font(DS.meta).foregroundStyle(Color.text3).padding(DS.md)
             }
-            .cardStyle()
-
-            VStack(alignment: .leading, spacing: DS.sm) {
-                Text("Nova regra").font(DS.body.weight(.medium))
-                Picker("Quando", selection: $draftTrigger.value) { ForEach(triggers, id: \.0) { Text(L($0.1)).tag($0.0) } }
-                if draftTrigger.value == "batteryBelow" {
-                    HStack {
-                        Slider(value: $percent.value, in: 5...95).controlSize(.small)
-                        Text("\(Int((percent.value / 5).rounded() * 5))%").font(DS.body.monospacedDigit()).frame(width: 40)
+            ForEach(Array(store.rules.enumerated()), id: \.element.id) { index, rule in
+                if index > 0 { RowDivider() }
+                SettingRow(title: String(localized: "Quando: \(rule.trigger.title)"),
+                           subtitle: String(localized: "Então: \(rule.action.title)")) {
+                    HStack(spacing: DS.md) {
+                        Button { store.rules.removeAll { $0.id == rule.id } } label: { Image(systemName: "trash") }
+                            .buttonStyle(.borderless).foregroundStyle(Color.text2)
+                            .help("Apagar").accessibilityLabel(L("Apagar"))
+                        Toggle(L("Ligada"), isOn: Binding(get: { rule.enabled }, set: { on in
+                            if let i = store.rules.firstIndex(where: { $0.id == rule.id }) { store.rules[i].enabled = on }
+                        })).toggleStyle(.switch).controlSize(.small).labelsHidden()
                     }
                 }
+                .contextMenu { Button("Apagar", role: .destructive) { store.rules.removeAll { $0.id == rule.id } } }
+            }
+        }
+        SettingsCard(title: "Nova regra",
+                     footer: draftAction.value == "command" ? "Corre como tu, no zsh. As regras com comandos nunca vêm nas definições importadas." : nil) {
+            SettingRow(title: "Quando") {
+                Picker("Quando", selection: $draftTrigger.value) { ForEach(triggers, id: \.0) { Text(L($0.1)).tag($0.0) } }
+                    .labelsHidden().fixedSize()
+            }
+            if draftTrigger.value == "batteryBelow" {
+                RowDivider()
+                SettingRow(title: "Bateria") {
+                    HStack {
+                        Slider(value: $percent.value, in: 5...95).controlSize(.small).labelsHidden().frame(width: 180)
+                        Text("\(Int((percent.value / 5).rounded() * 5))%").font(DS.body.monospacedDigit()).frame(width: 40, alignment: .trailing)
+                    }
+                }
+            }
+            RowDivider()
+            SettingRow(title: "Então") {
                 Picker("Então", selection: $draftAction.value) { ForEach(actions, id: \.0) { Text(L($0.1)).tag($0.0) } }
-                switch draftAction.value {
-                case "sound":
+                    .labelsHidden().fixedSize()
+            }
+            switch draftAction.value {
+            case "sound":
+                RowDivider()
+                SettingRow(title: "Som") {
                     Picker("Som", selection: $sound.value) { ForEach(RuleMatching.sounds, id: \.self) { Text($0).tag($0) } }
+                        .labelsHidden().fixedSize()
                         .onChange(of: sound.value) { _, s in NSSound(named: s)?.play() }
-                case "notify":
-                    TextField("Texto do aviso", text: $text.value).textFieldStyle(.roundedBorder)
-                case "command":
-                    TextField("Comando (zsh)", text: $text.value).textFieldStyle(.roundedBorder).font(DS.body.monospaced())
-                    note("Corre como tu, no zsh. As regras com comandos nunca vêm nas definições importadas.")
-                case "window":
+                }
+            case "notify":
+                RowDivider()
+                TextField("Texto do aviso", text: $text.value).textFieldStyle(.roundedBorder).padding(DS.md)
+            case "command":
+                RowDivider()
+                TextField("Comando (zsh)", text: $text.value).textFieldStyle(.roundedBorder).font(DS.body.monospaced()).padding(DS.md)
+            case "window":
+                RowDivider()
+                SettingRow(title: "Janela") {
                     Picker("Janela", selection: $window.value) {
                         ForEach(WindowAction.allCases.filter { !$0.changesDisplay }) { Text(L($0.title)).tag($0.rawValue) }
                     }
-                default: EmptyView()
+                    .labelsHidden().fixedSize()
                 }
-                HStack {
-                    Spacer()
-                    Button("Juntar regra") { add() }.disabled(!canAdd).controlSize(.small)
-                }
+            default: EmptyView()
             }
-            .cardStyle()
+            RowDivider()
+            HStack {
+                Spacer()
+                Button("Juntar regra") { add() }.disabled(!canAdd).keyboardShortcut(.defaultAction).controlSize(.small)
+            }
+            .padding(DS.md)
         }
     }
 

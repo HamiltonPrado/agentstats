@@ -33,7 +33,7 @@ struct PlanLimitsCard: View {
     private func row(_ w: LimitWindow) -> some View {
         let fraction = w.usedPercent / 100
         let textColor: Color = fraction >= 0.9 ? .attentionText : fraction >= 0.75 ? .waitingText : .primary
-        let color: Color = fraction >= 0.9 ? Palette.attention : fraction >= 0.75 ? Palette.waiting : .accentColor
+        let color: Color = fraction >= 0.9 ? Palette.attention : fraction >= 0.75 ? Palette.waiting : .appAccent
         let now = Date()
         let runsOut: Date? = LimitForecast.runsOut(w, now: now)
         return VStack(alignment: .leading, spacing: DS.xs) {

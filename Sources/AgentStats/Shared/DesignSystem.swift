@@ -16,19 +16,35 @@ enum DS {
     static var meta: Font { .system(size: 11 * TextSize.current.scale) }
     static var body: Font { .system(size: 12 * TextSize.current.scale) }
     static var title: Font { .system(size: 13 * TextSize.current.scale, weight: .medium) }
-    static var figure: Font { .system(size: 20 * TextSize.current.scale, weight: .medium).monospacedDigit() }
+    /// Números grandes: arredondados e com peso, como no Centro de Controlo.
+    static var figure: Font { .system(size: 22 * TextSize.current.scale, weight: .semibold, design: .rounded).monospacedDigit() }
     static var mono: Font { .system(size: 11 * TextSize.current.scale, design: .monospaced) }
 
     // Raios (aninhados: interior = exterior − padding)
     static let rSmall: CGFloat = 6
     static let rControl: CGFloat = 8
-    static let rCard: CGFloat = 12
+    static let rCard: CGFloat = 14
     static let rPanel: CGFloat = 13
 
     // Superfícies (passos do mesmo neutro) e linha fina
     static let surface = Color.primary.opacity(0.04)
     static let raised = Color.primary.opacity(0.08)
     static let hairline = Color.primary.opacity(0.08)
+
+    // Vidro e profundidade: o painel deixa ver um pouco o que está atrás (o material da popover),
+    // e os cartões flutuam por cima, mais claros e com uma sombra suave.
+    static let panelOpacity: Double = 0.8
+    static let card = Contrast.card.color
+    /// A aresta do cartão: quase invisível no claro, um brilho fino no escuro (o vidro).
+    static let cardEdge = dynamic(light: NSColor.black.withAlphaComponent(0.06), dark: NSColor.white.withAlphaComponent(0.08))
+    static let cardShadow = dynamic(light: NSColor.black.withAlphaComponent(0.07), dark: NSColor.black.withAlphaComponent(0.35))
+
+    /// Uma cor com uma versão para o modo claro e outra para o escuro.
+    static func dynamic(light: NSColor, dark: NSColor) -> Color {
+        Color(nsColor: NSColor(name: nil, dynamicProvider: { @Sendable appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+        }))
+    }
 }
 
 /// Tamanho do texto do painel (Definições → Painel).
@@ -106,7 +122,7 @@ enum PanelTheme: String, CaseIterable, Identifiable {
 }
 
 private struct AgentAccentColorKey: EnvironmentKey {
-    static let defaultValue = Color.accentColor
+    static let defaultValue = Color.appAccent
 }
 
 extension EnvironmentValues {
@@ -117,6 +133,12 @@ extension EnvironmentValues {
 }
 
 extension Color {
+    /// A cor de destaque escolhida nas Definições. Usar sempre esta: `Color.accentColor` é a do macOS e não
+    /// segue a escolha (nem o `.tint` do painel), e misturava as duas cores no mesmo ecrã.
+    static var appAccent: Color {
+        Color(hexRGB: UserDefaults.standard.string(forKey: PrefKey.accentHex) ?? PrefKey.defaultAccentHex)
+    }
+
     init(hexRGB: String) {
         let cleaned = hexRGB.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         guard cleaned.count == 6, let value = UInt32(cleaned, radix: 16) else {
@@ -146,11 +168,44 @@ extension View {
         self
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: DS.rCard, style: .continuous).fill(DS.surface))
+            .background(
+                RoundedRectangle(cornerRadius: DS.rCard, style: .continuous)
+                    .fill(DS.card)
+                    .shadow(color: DS.cardShadow, radius: 6, y: 2)
+            )
             .overlay(
                 RoundedRectangle(cornerRadius: DS.rCard, style: .continuous)
-                    .strokeBorder(highlight ?? DS.hairline, lineWidth: 1)
+                    .strokeBorder(highlight ?? DS.cardEdge, lineWidth: highlight == nil ? 0.5 : 1)
             )
+    }
+}
+
+extension View {
+    /// Um mosaico que se escolhe (os cartões do Sistema): flutua como os cartões; o escolhido tem a aresta na cor de destaque.
+    func floatingTile(selected: Bool, accent: Color, radius: CGFloat = DS.rCard) -> some View {
+        background(
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(DS.card)
+                .shadow(color: DS.cardShadow, radius: selected ? 8 : 5, y: 2)
+        )
+        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .strokeBorder(selected ? accent.opacity(0.75) : DS.cardEdge, lineWidth: selected ? 1.5 : 0.5))
+    }
+}
+
+/// O mosaico elevado, com resposta ao passar o rato (antes não mudava e não parecia clicável).
+private struct RaisedTile: ViewModifier {
+    let height: CGFloat
+    let radius: CGFloat
+    @StateObject private var hover = Box(false)
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity).frame(height: height)
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(hover.value ? Color.appAccent.opacity(0.14) : DS.raised))
+            .contentShape(Rectangle())
+            .onHover { h in withAnimation(Motion.ease(0.12)) { hover.value = h } }
     }
 }
 
@@ -165,21 +220,6 @@ enum Motion {
 extension View {
     /// Um botão em mosaico: largura toda, altura fixa, fundo elevado e área de clique inteira.
     func raisedTile(height: CGFloat, radius: CGFloat = DS.rSmall) -> some View {
-        frame(maxWidth: .infinity).frame(height: height)
-            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(DS.raised))
-            .contentShape(Rectangle())
-    }
-
-    /// O fundo de uma opção de um seletor segmentado (separadores do painel, secções das Ferramentas).
-    /// `lifted`: uma sombra leve por baixo da opção escolhida (só no fundo, nunca no ícone).
-    func segmentFill(_ selected: Bool, scheme: ColorScheme, lifted: Bool = false) -> some View {
-        background(RoundedRectangle(cornerRadius: DS.rSmall, style: .continuous)
-            .fill(selected ? (scheme == .dark ? Color.white.opacity(0.12) : Color.white) : .clear)
-            .shadow(color: .black.opacity(selected && lifted ? 0.06 : 0), radius: 1, y: 1))
-    }
-
-    /// A calha à volta das opções de um seletor segmentado.
-    func segmentTrack(_ fill: Color = DS.raised) -> some View {
-        padding(2).background(RoundedRectangle(cornerRadius: DS.rControl, style: .continuous).fill(fill))
+        modifier(RaisedTile(height: height, radius: radius))
     }
 }

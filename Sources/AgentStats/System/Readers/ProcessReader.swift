@@ -4,6 +4,18 @@ import IOKit
 
 enum ProcessReader {
     /// Nomes cujos argumentos interessam (para identificar agentes que correm em node/python, e o papel do Codex).
+    /// Uma peça do macOS, pelo sítio onde está o executável.
+    static func isSystem(_ p: ProcSample) -> Bool { isSystem(path: p.args.hasPrefix("/") ? p.args : path(of: p.pid) ?? "") }
+
+    static func isSystem(path: String) -> Bool {
+        ["/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/"].contains { path.hasPrefix($0) }
+    }
+
+    private static func path(of pid: Int) -> String? {
+        var buf = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        return proc_pidpath(Int32(pid), &buf, UInt32(buf.count)) > 0 ? Sys.string(buf) : nil
+    }
+
     static let argsWanted: Set<String> = ["node", "bun", "deno", "codex", "claude", "gemini", "gemini-cli", "agy", "antigravity", "python", "python3", "Python"]
 
     /// Lista de processos (pid, ppid, %cpu, rss, tempo, nome). Uma única chamada ao `ps` (que tem privilégios
@@ -39,7 +51,9 @@ enum ProcessReader {
     }
 
     /// Linha de comandos de um processo via sysctl KERN_PROCARGS2 (sem lançar processos).
-    static func arguments(of pid: Int) -> String? {
+    static func arguments(of pid: Int) -> String? { argumentList(of: pid)?.joined(separator: " ") }
+
+    static func argumentList(of pid: Int) -> [String]? {
         var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, Int32(pid)]
         var size = 0
         guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 4 else { return nil }
@@ -58,7 +72,7 @@ enum ProcessReader {
             }
             i += 1
         }
-        return args.isEmpty ? nil : args.joined(separator: " ")
+        return args.isEmpty ? nil : args
     }
 }
 

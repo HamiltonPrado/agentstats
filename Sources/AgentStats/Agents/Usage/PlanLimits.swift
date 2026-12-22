@@ -8,6 +8,16 @@ struct LimitWindow: Sendable, Equatable, Identifiable {
     var resetsAt: Date?
     /// Quanto dura a janela inteira (para prever o ritmo). nil se não se souber.
     var duration: TimeInterval? = nil
+
+    /// O nome curto, para a barra de menus: "5H", "7D", "30D". Sem duração conhecida, sai do id.
+    var shortLabel: String {
+        let hours = duration.map { Int(($0 / 3600).rounded()) } ?? (id.hasSuffix("five_hour") ? 5 : id.contains("seven_day") ? 168 : 0)
+        switch hours {
+        case let h where h > 0 && h % 24 == 0: return "\(h / 24)D"
+        case let h where h > 0: return "\(h)H"
+        default: return ""
+        }
+    }
 }
 
 /// Os limites de um agente, tal como foram lidos num dado momento.
@@ -17,6 +27,9 @@ struct PlanLimits: Sendable, Equatable {
     var plan: String?
     var windows: [LimitWindow]
     var observedAt: Date
+
+    /// A janela mais perto do fim: é a que vai travar o trabalho.
+    var tightest: LimitWindow? { windows.max { $0.usedPercent < $1.usedPercent } }
 
     /// Só as janelas que ainda valem: uma que já renovou depois da leitura não diz nada sobre o
     /// que se gastou desde então, por isso sai (em vez de inventar 0%).

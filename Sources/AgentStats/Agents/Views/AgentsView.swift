@@ -9,12 +9,15 @@ struct AgentsView: View {
     @AppStorage("panel.showActivity") private var showActivity = true
     @AppStorage("agents.showRecentSection") private var showRecentSection = true
     @AppStorage("agents.showHistorySection") private var showHistorySection = true
+    @ObservedObject private var approvals = ApprovalStore.shared
     @StateObject private var isFilterPopoverShown = Box(false)
     @StateObject private var selectedFilter = Box(AgentSessionFilter.all.rawValue)
 
     var body: some View {
         let sessions = m.sessions.filter(matches)
-        let attention = sessions.filter { $0.state.needsAttention }
+        // Com um pedido aberto, o cartão do pedido toma o lugar do da sessão. O filtro nunca esconde um pedido.
+        let asking = Set(approvals.requests.map(\.transcript))
+        let attention = sessions.filter { $0.state.needsAttention && !asking.contains($0.id) }
         let working = sessions.filter { $0.state.isWorking }
         let waiting = sessions.filter { $0.state == .waitingUser }
         let recent = sessions.filter { !$0.state.isWorking && !$0.state.needsAttention && $0.state != .waitingUser }
@@ -25,15 +28,30 @@ struct AgentsView: View {
             return matches(agent)
         }
         let history = m.activityHistory.filter(matches)
-        let hasVisibleItems = !attention.isEmpty || !working.isEmpty || !waiting.isEmpty || !others.isEmpty
+        let hasVisibleItems = !approvals.requests.isEmpty || !attention.isEmpty || !working.isEmpty || !waiting.isEmpty || !others.isEmpty
             || (showRecentSection && !recent.isEmpty) || (showHistorySection && !history.isEmpty)
-        let hasAnyAgent = !m.sessions.isEmpty || !m.agents.isEmpty || !m.activityHistory.isEmpty
+        let hasAnyAgent = !approvals.requests.isEmpty || !m.sessions.isEmpty || !m.agents.isEmpty || !m.activityHistory.isEmpty
 
         VStack(alignment: .leading, spacing: DS.lg) {
             searchAndFilters
             // O que precisa de ti vem antes de tudo: é a razão de abrir o painel.
-            if !attention.isEmpty {
-                group("Precisa de ti", attention.count, .attention) { ForEach(attention) { SessionCard(session: $0) } }
+            if !attention.isEmpty || !approvals.requests.isEmpty {
+                group("Precisa de ti", attention.count + approvals.requests.count, .attention) {
+                    ForEach(approvals.ordered) { r in
+                        ApprovalCard(request: r, session: m.sessions.first { $0.id == r.transcript }, armKey: approvals.ordered.map(\.id))
+                    }
+                    ForEach(attention) { SessionCard(session: $0) }
+                }
+            }
+            // As sessões vivas primeiro (as que esperam por ti antes das que trabalham); os números vêm depois.
+            if !waiting.isEmpty {
+                group("À tua espera", waiting.count, .waiting) { ForEach(waiting) { SessionCard(session: $0) } }
+            }
+            if !working.isEmpty {
+                group("A trabalhar", working.count, .working) { ForEach(working) { SessionCard(session: $0) } }
+            }
+            if !others.isEmpty {
+                group("Outros agentes", others.count, nil) { ForEach(others) { OtherAgentRow(agent: $0) } }
             }
             if showLimits && (!m.planLimits.isEmpty || m.claudeLimitsHint != nil) { PlanLimitsCard(limits: m.planLimits, hint: m.claudeLimitsHint) }
             if showUsage && !m.usage.todayTotal.isEmpty {
@@ -46,15 +64,6 @@ struct AgentsView: View {
                 Text("Nenhuma sessão neste filtro")
                     .font(DS.body).foregroundStyle(Color.text2)
                     .frame(maxWidth: .infinity).padding(.vertical, DS.md)
-            }
-            if !working.isEmpty {
-                group("A trabalhar", working.count, .working) { ForEach(working) { SessionCard(session: $0) } }
-            }
-            if !waiting.isEmpty {
-                group("À tua espera", waiting.count, .waiting) { ForEach(waiting) { SessionCard(session: $0) } }
-            }
-            if !others.isEmpty {
-                group("Outros agentes", others.count, nil) { ForEach(others) { OtherAgentRow(agent: $0) } }
             }
             if showRecentSection && !recent.isEmpty {
                 VStack(alignment: .leading, spacing: DS.sm) {
@@ -207,6 +216,8 @@ private enum AgentSessionFilter: String, CaseIterable, Identifiable {
 }
 
 struct EmptyAgents: View {
+    @ObservedObject private var hook = ClaudeHookStore.shared
+
     var body: some View {
         VStack(spacing: DS.sm) {
             Image(systemName: "moon.zzz")
@@ -220,7 +231,15 @@ struct EmptyAgents: View {
             Text("Claude Code, Codex, Gemini CLI, Aider, Cursor Agent, OpenCode, Goose e Amp")
                 .font(DS.meta).foregroundStyle(Color.text3)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            // O que ajuda logo a seguir: ligar o Claude Code (os pedidos de aprovação chegam na hora).
+            if hook.state == .off || hook.state == .stale {
+                Button(L(hook.state == .stale ? "Reparar a ligação ao Claude Code" : "Ligar ao Claude Code")) { hook.set(true) }
+                    .prominentPill()
+                    .padding(.top, DS.xs)
+            }
+            Text("⌘K procura ferramentas e ações").font(DS.meta).foregroundStyle(Color.text3).padding(.top, DS.xs)
         }
+        .onAppear { hook.refresh() }
         .padding(.horizontal, DS.lg)
         .frame(maxWidth: .infinity)
         .padding(.vertical, DS.lg)

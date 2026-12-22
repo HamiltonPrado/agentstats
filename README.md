@@ -36,7 +36,8 @@
 - Sessões com projeto, modelo, subagentes e estado: a trabalhar, à tua espera ou a precisar de aprovação. Clica numa para voltar à app onde corre.
 - Reconhece Claude Code, Codex, Copilot, Cursor Agent, OpenCode, Antigravity, Aider, Goose, Gemini CLI e Amp. O detalhe varia com o que cada um regista no Mac.
 - **Limites do plano** do Claude e do Codex, com a hora de renovação, aviso aos 75% (ou o valor que escolheres), aos 90% e quando renova, e quando acabam se continuares a este ritmo.
-- **Ligação ao Claude Code num clique** (Definições → Geral): os pedidos de aprovação chegam logo, em vez de serem adivinhados pelos processos.
+- **Ligação ao Claude Code num clique** (Definições → Claude Code): os pedidos de aprovação chegam logo, em vez de serem adivinhados pelos processos.
+- **Aprovar ou recusar pedidos do Claude Code no painel** (Definições → Claude Code, desligado de origem): vês o comando inteiro e decides sem ir ao terminal, onde podes continuar a responder. Cada aprovação vale só uma vez, as tuas decisões ficam num registo só neste Mac, e as regras de recusa do Claude Code continuam a mandar.
 - **Tokens e custo estimado em API** por sessão, dia e projeto, para Claude Code, Codex, Copilot e OpenCode. O custo só aparece para modelos com preço conhecido e não é o que pagas com um plano.
 - Aviso quando uma tarefa longa termina ou um agente precisa de ti, com lembretes se continuar à espera.
 - **Orçamento de custo** por dia ou por semana, com aviso aos 80% e aos 100%, **resumo semanal** por notificação e **exportar o uso para CSV**.
@@ -44,7 +45,7 @@
 ### Sistema e processos
 
 - CPU, memória, GPU, temperaturas, rede, disco e bateria, com histórico até 7 dias e alertas.
-- Os 5 processos que mais gastam CPU e memória, que se terminam com o botão direito. Na bateria: as apps que mais gastaram desde que saiu da corrente, e a saúde e os ciclos ao longo dos meses.
+- Os 5 processos que mais gastam CPU e memória, que se terminam com o botão direito ou com o menu “…”. Na bateria: as apps que mais gastaram desde que saiu da corrente, e a saúde e os ciclos ao longo dos meses.
 - Apps que gastam mais energia, processos mais pesados e pastas que ocupam mais espaço.
 - Disco por categorias, com as cores e as unidades do macOS. Mede-se por pastas ao abrir o cartão, por isso é aproximado.
 - Teste de velocidade manual pelo Cloudflare: cerca de **32 MB por teste**; as medições podem ser recolhidas de forma agregada.
@@ -99,11 +100,11 @@
 
 ### À tua medida
 
-Barra de menus configurável, separadores à tua escolha (quais, por que ordem e em qual abre), atalhos ⌥⌘1 a ⌥⌘8 para cada um, limites de alerta com qualquer valor, atalho global, perfis, tema, cor, largura, tamanho do texto, manter o Mac acordado (por tempo ou enquanto houver agentes a trabalhar), início de sessão automático e suporte a VoiceOver e “Reduzir movimento”. A interface está em português e em inglês: segue o idioma do Mac, ou escolhe-o nas Definições → Geral.
+Barra de menus configurável (agentes, CPU, memória, GPU, temperatura, rede, bateria e o limite mais gasto do Claude e do Codex), separadores à tua escolha (quais, por que ordem e em qual abre), atalhos ⌥⌘1 a ⌥⌘8 para cada um, limites de alerta com qualquer valor, atalho global, perfis, tema, cor, largura, tamanho do texto, manter o Mac acordado (por tempo ou enquanto houver agentes a trabalhar), início de sessão automático e suporte a VoiceOver e “Reduzir movimento”. A interface está em português e em inglês: segue o idioma do Mac, ou escolhe-o nas Definições → Geral.
 
 Comporta-se como os outros ícones da barra de menus: o botão direito abre um menu com os separadores, os atalhos rápidos, as Definições e Sair, e clicar fora do painel, incluindo na secretária, fecha-o.
 
-Dentro do painel: ⌘1–8 mudam de separador, ⌘[ e ⌘] vão para o anterior e o seguinte, ⌘, abre as Definições (numa janela própria, com exportar e importar para outro Mac) e ⌘W fecha.
+Dentro do painel: ⌘K procura qualquer ferramenta, separador ou ação (Pomodoro, capturas, ler o ecrã, organizar janelas…) e, ao escreveres, também as sessões dos agentes, os snippets e o histórico do clipboard, ⌘1–8 mudam de separador, ⌘[ e ⌘] vão para o anterior e o seguinte, ⌘, abre as Definições (numa janela própria, com exportar e importar para outro Mac) e ⌘W fecha.
 
 **Atalhos da app da frente:** segura ⌘ um segundo (ou ⌃⌥/) e vê os atalhos de teclado da app que estás a usar.
 
@@ -111,7 +112,7 @@ Dentro do painel: ⌘1–8 mudam de separador, ⌘[ e ⌘] vão para o anterior 
 
 ### Widget no iPhone
 
-Com **Definições → Geral → Widget no iPhone** ligado, a app grava as métricas no iCloud de minuto a minuto, e a app gratuita [Scriptable](https://scriptable.app) mostra-as num widget no ecrã principal ou no ecrã bloqueado: CPU, memória, temperatura e bateria do Mac, agentes a trabalhar e à tua espera, limites do Claude e do Codex e tokens de hoje. O script ([`Resources/Widget/AgentStats.js`](Resources/Widget/AgentStats.js)) aparece sozinho na Scriptable quando ela usa o iCloud. Sem Xcode nem conta de programador. O iOS decide quando atualiza o widget (normalmente de 5 em 5 a 15 em 15 minutos); com o Mac a dormir, mostra a última leitura e a hora dela.
+Com **Definições → iPhone → Métricas no iCloud** ligado, a app grava as métricas no iCloud de minuto a minuto, e a app gratuita [Scriptable](https://scriptable.app) mostra-as num widget no ecrã principal ou no ecrã bloqueado: CPU, memória, temperatura e bateria do Mac, agentes a trabalhar e à tua espera, limites do Claude e do Codex e tokens de hoje. O script ([`Resources/Widget/AgentStats.js`](Resources/Widget/AgentStats.js)) aparece sozinho na Scriptable quando ela usa o iCloud. Sem Xcode nem conta de programador. O iOS decide quando atualiza o widget (normalmente de 5 em 5 a 15 em 15 minutos); com o Mac a dormir, mostra a última leitura e a hora dela.
 
 ### Comandos `agentstats://`
 

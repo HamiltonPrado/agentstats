@@ -131,11 +131,11 @@ struct ClipboardView: View {
                 }
             }
             if let n = pasteNote.value { note(n, color: .text2) }
-            note("1–9 ou ↑↓ e Enter colam na app onde estavas.")
-            HStack(spacing: DS.sm) {
-                if ordered.count > Self.shortList && search.value.isEmpty {
-                    textLink(showAll.value ? "Mostrar menos" : String(localized: "Mostrar os \(ordered.count)")) { showAll.value.toggle() }
-                }
+            if ordered.count > Self.shortList && search.value.isEmpty {
+                textLink(showAll.value ? "Mostrar menos" : String(localized: "Mostrar os \(ordered.count)")) { showAll.value.toggle() }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: DS.sm) {
+                if !confirmClear.value { note("1–9 ou ↑↓ e Enter colam na app onde estavas.") }
                 Spacer(minLength: 0)
                 if confirmClear.value {
                     Text("Apagar o histórico todo?").font(DS.meta).foregroundStyle(Color.text2).lineLimit(1)

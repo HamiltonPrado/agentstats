@@ -5,6 +5,8 @@ struct WindowsView: View {
     @AppStorage(WindowShortcuts.enabledKey) private var shortcuts = true
     @StateObject private var message = Box<String?>(nil)
     @StateObject private var trusted = Box(AXIsProcessTrusted())
+    @StateObject private var hovered = Box<WindowAction?>(nil)
+    @StateObject private var showList = Box(false)
 
     private let grid: [[WindowAction]] = [
         [.leftHalf, .rightHalf, .topHalf, .bottomHalf],
@@ -16,7 +18,18 @@ struct WindowsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DS.md) {
             VStack(alignment: .leading, spacing: DS.sm) {
-                Text("Organizar janelas").font(DS.body.weight(.medium))
+                HStack(alignment: .firstTextBaseline, spacing: DS.xs) {
+                    Text("Organizar janelas").font(DS.body.weight(.medium))
+                    Spacer(minLength: DS.sm)
+                    // O nome do mosaico debaixo do rato, logo: a dica do sistema demora e os desenhos parecem-se.
+                    if let a = hovered.value {
+                        Text(L(a.title)).font(DS.meta).foregroundStyle(Color.text2)
+                        if shortcuts, let k = WindowShortcuts.label(a) {
+                            Text(k).font(DS.meta.monospaced()).foregroundStyle(Color.text3)
+                        }
+                    }
+                }
+                .lineLimit(1).accessibilityElement(children: .combine)
                 if !trusted.value {
                     note("Precisa da Acessibilidade para mexer nas janelas das outras apps. O macOS pede-a no primeiro uso.", color: .text2)
                 }
@@ -40,12 +53,17 @@ struct WindowsView: View {
                     Toggle("Atalhos", isOn: $shortcuts).toggleStyle(.switch).controlSize(.mini).labelsHidden()
                 }
                 if shortcuts {
-                    ForEach(WindowShortcuts.map, id: \.action) { entry in
-                        HStack {
-                            Text(L(entry.action.title)).font(DS.body)
-                            Spacer()
-                            Text(entry.combo.label).font(DS.body.monospaced()).foregroundStyle(Color.text2)
+                    if showList.value {
+                        ForEach(WindowShortcuts.map, id: \.action) { entry in
+                            HStack {
+                                Text(L(entry.action.title)).font(DS.body)
+                                Spacer()
+                                Text(entry.combo.label).font(DS.body.monospaced()).foregroundStyle(Color.text2)
+                            }
                         }
+                    }
+                    textLink(showList.value ? "Esconder a lista" : String(localized: "Ver os \(WindowShortcuts.map.count) atalhos")) {
+                        withAnimation(Motion.ease(0.18)) { showList.value.toggle() }
                     }
                     note("Funcionam em qualquer app. Se outra app já usar uma combinação, essa fica com ela.")
                 }
@@ -68,6 +86,9 @@ struct WindowsView: View {
             preview(action).raisedTile(height: 34)
         }
         .buttonStyle(.plain)
+        .onHover { inside in
+            if inside { hovered.value = action } else if hovered.value == action { hovered.value = nil }
+        }
         .help(L(action.title) + (WindowShortcuts.label(action).map { "  " + $0 } ?? ""))
         .accessibilityLabel(L(action.title))
     }

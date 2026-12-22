@@ -8,18 +8,17 @@ struct CaptureView: View {
     @AppStorage("capture.copy") private var copyAfter = true
     @AppStorage("capture.microphone") private var microphone = false
     @AppStorage("capture.clicks") private var clicks = false
+    @StateObject private var copiedColor = Box<String?>(nil)
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.md) {
             if store.needsPermission { permissionCard }
-            screenshotCard
+            captureCard
             readingCard
             QRMakerCard()
-            recordingCard
             if let error = store.error {
                 Text(L(error)).font(DS.meta).foregroundStyle(Color.waitingText).fixedSize(horizontal: false, vertical: true)
             }
-            if let last = store.last { lastCard(last) }
         }
     }
 
@@ -32,22 +31,54 @@ struct CaptureView: View {
             Button("Abrir Definições do Sistema") {
                 SystemSettings.open(.screenCapture)
             }
-            .controlSize(.small)
+            .prominentPill()
         }
         .cardStyle()
     }
 
-    private var screenshotCard: some View {
-        VStack(alignment: .leading, spacing: DS.sm) {
-            Text("Captura").font(DS.body.weight(.medium))
-            HStack(spacing: DS.sm) {
-                ForEach(ShotKind.allCases, id: \.self) { kind in
-                    action(kind.title, kind.symbol) { store.screenshot(kind, copy: copyAfter, willCapture: closePanel) }
-                        .disabled(store.phase != .idle)
+    /// Capturar e gravar no mesmo cartão: as cinco ações numa linha, as opções por baixo
+    /// e a última captura no fim (antes eram três cartões).
+    private var captureCard: some View {
+        VStack(alignment: .leading, spacing: DS.md) {
+            Text("Capturar").font(DS.body.weight(.medium))
+            if store.isRecording {
+                HStack(spacing: DS.sm) {
+                    Image(systemName: "record.circle").foregroundStyle(Color.attentionText)
+                    Text("A gravar o ecrã").font(DS.body)
+                    Spacer()
+                    Button("Parar e guardar", role: .destructive) { store.stop() }
+                        .prominentPill()
+                        .disabled(store.phase == .stopping)
+                }
+            } else {
+                HStack(spacing: 0) {
+                    ForEach(ShotKind.allCases, id: \.self) { kind in
+                        IconTile(title: kind.title, symbol: kind.symbol) {
+                            store.screenshot(kind, copy: copyAfter, willCapture: closePanel)
+                        }
+                    }
+                    IconTile(title: "Gravar", symbol: "record.circle", tint: Palette.attention) {
+                        store.record(microphone: microphone, clicks: clicks, willRecord: closePanel)
+                    }
+                    IconTile(title: "Gravar área", symbol: "rectangle.dashed.badge.record") {
+                        // Gravar uma área fica com a ferramenta do macOS, que tem a seleção e o botão de parar.
+                        closePanel()
+                        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app"))
+                    }
+                }
+                .disabled(store.phase != .idle)
+                VStack(spacing: DS.xs) {
+                    option("Copiar também para o clipboard", $copyAfter)
+                    option("Gravar o microfone", $microphone)
+                    option("Mostrar os cliques", $clicks)
                 }
             }
-            option("Copiar também para o clipboard", $copyAfter)
-            note("Guarda em Imagens → AgentStats. Esc cancela.")
+            note("Guarda em Imagens e Filmes → AgentStats. Esc cancela.",
+                 more: "As capturas vão para Imagens → AgentStats e as gravações do ecrã inteiro para Filmes → AgentStats. Para parar uma gravação, clica no AgentStats na barra de menus. Gravar área abre a ferramenta do macOS, que guarda onde estiver configurada.")
+            if let last = store.last {
+                Divider().opacity(0.5)
+                lastRow(last)
+            }
         }
         .cardStyle()
     }
@@ -55,10 +86,10 @@ struct CaptureView: View {
     private var readingCard: some View {
         VStack(alignment: .leading, spacing: DS.sm) {
             Text("Ler o ecrã").font(DS.body.weight(.medium))
-            HStack(spacing: DS.sm) {
-                action("Texto", "text.viewfinder") { closePanel(); Task { await reading.readText() } }
-                action("Código QR", "qrcode.viewfinder") { closePanel(); Task { await reading.readCode() } }
-                action("Cor", "eyedropper") { closePanel(); reading.pickColor() }
+            HStack(spacing: 0) {
+                IconTile(title: "Texto", symbol: "text.viewfinder") { closePanel(); Task { await reading.readText() } }
+                IconTile(title: "Código QR", symbol: "qrcode.viewfinder") { closePanel(); Task { await reading.readCode() } }
+                IconTile(title: "Cor", symbol: "eyedropper") { closePanel(); reading.pickColor() }
             }
             .disabled(reading.busy || store.phase != .idle)
             if let r = reading.result { readingResult(r) }
@@ -82,7 +113,7 @@ struct CaptureView: View {
                     if let url = ScreenReading.webLink(c) {
                         textLink("Abrir") { NSWorkspace.shared.open(url) }.help(L(url.absoluteString))
                     }
-                    textLink("Copiar") { reading.copy(c) }
+                    CopyLink { reading.copy(c) }
                 }
             }
         case .color(let hex, let rgb):
@@ -104,52 +135,40 @@ struct CaptureView: View {
         return Button {
             reading.colorFormat = format
             reading.copy(text)
+            copiedColor.value = format
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1.5))
+                if copiedColor.value == format { withAnimation(Motion.ease(0.2)) { copiedColor.value = nil } }
+            }
         } label: {
-            Text(L(text)).font((chosen ? DS.body : DS.meta).monospaced())
-                .foregroundStyle(chosen ? Color.primary : Color.text2).lineLimit(1)
+            HStack(spacing: 3) {
+                Text(L(text)).font((chosen ? DS.body : DS.meta).monospaced())
+                    .foregroundStyle(chosen ? Color.primary : Color.text2).lineLimit(1)
+                if copiedColor.value == format {
+                    Image(systemName: "checkmark").font(DS.meta.weight(.semibold)).foregroundStyle(Color.workingText)
+                        .accessibilityLabel(L("Copiado"))
+                }
+            }
         }
         .buttonStyle(.plain)
         .help(chosen ? "Copiado. As próximas cores são copiadas neste formato." : "Copiar neste formato (e usá-lo nas próximas cores)")
     }
 
-    private var recordingCard: some View {
-        VStack(alignment: .leading, spacing: DS.sm) {
-            Text("Gravação").font(DS.body.weight(.medium))
-            if store.isRecording {
-                action("Parar e guardar", "stop.circle.fill", tint: Palette.attention) { store.stop() }
-                    .disabled(store.phase == .stopping)
-            } else {
-                HStack(spacing: DS.sm) {
-                    action("Ecrã inteiro", "record.circle", tint: Palette.attention) {
-                        store.record(microphone: microphone, clicks: clicks, willRecord: closePanel)
-                    }
-                    action("Área…", "rectangle.dashed") {
-                        // Gravar uma área fica com a ferramenta do macOS, que tem a seleção e o botão de parar.
-                        closePanel()
-                        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app"))
-                    }
-                }
-                .disabled(store.phase != .idle)
-                option("Gravar o microfone", $microphone)
-                option("Mostrar os cliques", $clicks)
-            }
-            note("Para parar, clica no AgentStats na barra de menus.",
-                 more: "O ecrã inteiro guarda em Filmes → AgentStats; para parar, clica no AgentStats na barra de menus. A área abre a ferramenta do macOS, que guarda onde estiver configurada.")
-        }
-        .cardStyle()
-    }
-
-    private func lastCard(_ file: URL) -> some View {
+    private func lastRow(_ file: URL) -> some View {
         VStack(alignment: .leading, spacing: DS.xs) {
             HStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Última").font(DS.meta).foregroundStyle(Color.text2)
-                    Text(L(file.lastPathComponent)).font(DS.body).lineLimit(1).truncationMode(.middle)
+                // O nome do ficheiro (com a data por extenso) ficava cortado ao meio: mostra-se o tipo e quando.
+                Image(systemName: file.pathExtension.lowercased() == "mov" ? "video" : "photo")
+                    .font(DS.body).foregroundStyle(Color.text2).frame(width: 22)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(file.pathExtension.lowercased() == "mov" ? "Última gravação" : "Última captura").font(DS.body)
+                    Text(L(Self.when(file))).font(DS.meta).foregroundStyle(Color.text3)
                 }
+                .help(L(file.lastPathComponent))
                 Spacer(minLength: DS.sm)
                 IconButton(systemName: "eye", help: "Abrir") { NSWorkspace.shared.open(file) }
                 if file.pathExtension == "png" {
-                    IconButton(systemName: "doc.on.doc", help: "Copiar") { store.copyLast() }
+                    CopyIconButton { store.copyLast() }
                 }
                 if file.pathExtension.lowercased() == "mov" {
                     if images.gifProgress != nil {
@@ -168,25 +187,19 @@ struct CaptureView: View {
                 }
             }
         }
-        .cardStyle()
+    }
+
+    /// "hoje, 10:00", "ontem, 18:42" ou "12/12, 09:15".
+    static func when(_ file: URL) -> String {
+        let date = (try? file.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
+        let time = Fmt.hm(date)
+        let cal = Calendar.current
+        if cal.isDateInToday(date) { return String(localized: "hoje, \(time)") }
+        if cal.isDateInYesterday(date) { return String(localized: "ontem, \(time)") }
+        return date.formatted(.dateTime.day().month(.abbreviated)) + ", " + time
     }
 
     // MARK: Peças
-
-    private func action(_ title: String, _ symbol: String, tint: Color = .primary, perform: @escaping () -> Void) -> some View {
-        Button(action: perform) {
-            VStack(spacing: DS.xs) {
-                Image(systemName: symbol)
-                    .font(.system(size: 16 * TextSize.current.scale, weight: .medium))
-                    .foregroundStyle(tint)
-                    .frame(height: 20)
-                Text(L(title)).font(DS.meta).lineLimit(1)
-            }
-            .raisedTile(height: 56, radius: DS.rControl)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(L(title))
-    }
 
     private func option(_ title: String, _ value: Binding<Bool>) -> some View {
         HStack(spacing: DS.sm) {

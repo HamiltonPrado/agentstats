@@ -43,6 +43,17 @@ enum DemoData {
         LargeFilesStore.shared.loadDemo(now: now)
         CleaningModeStore.shared.loadDemo()
         ClaudeHookStore.shared.loadDemo()
+        ApprovalLog.shared.loadDemo([])   // as decisões reais nunca aparecem numa captura
+        if ProcessInfo.processInfo.environment["AGENTSTATS_FAKE_APPROVAL"] != nil {
+            let json = #"{"hook_event_name":"PermissionRequest","tool_name":"Bash","transcript_path":"demo-shop","cwd":"/Users/demo/loja","tool_input":{"command":"rm -rf node_modules && npm ci","description":"Reinstall dependencies"}}"#
+            let request = ApprovalRequest.parse(Data(json.utf8), now: now)
+            ApprovalStore.shared.loadDemo([request].compactMap { $0 })
+            ApprovalLog.shared.loadDemo(request.map { r in
+                [ApprovalRecord(r, allowed: true, now: now), ApprovalRecord(ApprovalRequest(id: UUID(), transcript: "", cwd: "/Users/demo/api", tool: "Bash",
+                    fields: [.init(name: "command", value: "curl -H 'x: sk-" + String(repeating: "a", count: 24) + "' https://example.com")],
+                    claim: nil, fromSubagent: false, date: now), allowed: false, now: now.addingTimeInterval(-3600))]
+            } ?? [])
+        }
         ClipboardStore.shared.loadDemo(now: now)
         SpeedTestStore.shared.loadDemo(now: now)
         DiskScanStore.shared.loadDemo()
@@ -177,7 +188,8 @@ enum DemoData {
         var apps: [Int: AppInfo.Entry] = [:]
         for p in list {
             samples.append(ProcSample(pid: p.pid, ppid: 1, cpu: p.cpu, rssKB: p.megabytes * 1024,
-                                      elapsed: p.elapsed, name: p.name, args: p.name))
+                                      elapsed: p.elapsed, name: p.name,
+                                      args: p.name == "WindowServer" ? "/System/Library/WindowServer" : p.name))
             if let path = p.app {
                 apps[p.pid] = AppInfo.Entry(name: p.name, icon: NSWorkspace.shared.icon(forFile: path))
             }

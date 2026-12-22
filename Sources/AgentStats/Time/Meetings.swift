@@ -126,20 +126,36 @@ final class MeetingsStore: ObservableObject {
     }
 }
 
+/// O interruptor das Definições: liga ao Calendário (pede o acesso da primeira vez).
+struct MeetingSettingRow: View {
+    @ObservedObject var store: MeetingsStore
+
+    private var denied: Bool { store.access == .denied || store.access == .restricted }
+
+    var body: some View {
+        ToggleRow(title: "Próxima reunião",
+                  subtitle: denied ? "Sem acesso: Definições do Sistema → Privacidade e Segurança → Calendários"
+                                   : "No separador Tempo, com o link para entrar e a contagem na barra de menus",
+                  isOn: Binding(get: { store.enabled && store.allowed }, set: { on in
+                      if !on { store.enabled = false }
+                      else if store.allowed { store.enabled = true }
+                      else { store.requestAccess() }
+                  }))
+        .disabled(denied)
+    }
+}
+
 struct MeetingCard: View {
     @ObservedObject var store: MeetingsStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.sm) {
-            Text("Próxima reunião").font(DS.body.weight(.medium))
-            if !store.enabled || !store.allowed {
-                note(store.access == .denied || store.access == .restricted
-                     ? "Sem acesso ao Calendário. Dá-o em Definições do Sistema → Privacidade e Segurança → Calendários."
-                     : "Mostra a próxima reunião, com o link para entrar, e a contagem na barra de menus nos últimos 15 minutos.", color: .text2)
-                if store.access != .denied && store.access != .restricted {
-                    Button("Ligar ao Calendário") { store.allowed ? (store.enabled = true) : store.requestAccess() }.controlSize(.small)
-                }
-            } else if let n = store.next {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Próxima reunião").font(DS.body.weight(.medium))
+                Spacer()
+                textLink("Desligar") { store.enabled = false }
+            }
+            if let n = store.next {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -147,13 +163,11 @@ struct MeetingCard: View {
                             Text(Meetings.when(start: n.start, end: n.end, now: context.date)).font(DS.meta).foregroundStyle(Color.text2)
                         }
                         Spacer()
-                        if let link = n.link { Button("Entrar") { NSWorkspace.shared.open(link) }.controlSize(.small) }
+                        if let link = n.link { Button("Entrar") { NSWorkspace.shared.open(link) }.prominentPill() }
                     }
                 }
-                HStack { Spacer(); textLink("Desligar") { store.enabled = false } }
             } else {
                 note("Nada nas próximas 24 horas.")
-                HStack { Spacer(); textLink("Desligar") { store.enabled = false } }
             }
         }
         .cardStyle()

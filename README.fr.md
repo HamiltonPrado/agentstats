@@ -36,7 +36,8 @@
 - Sessions avec projet, modèle, sous-agents et état : en cours, en attente ou en attente d’approbation. Cliquez sur une session pour revenir à son application.
 - Reconnaît Claude Code, Codex, Copilot, Cursor Agent, OpenCode, Antigravity, Aider, Goose, Gemini CLI et Amp. Le détail dépend de ce que chacun enregistre sur le Mac.
 - **Limites du forfait** Claude et Codex, avec l’heure de renouvellement, des alertes à 75 % (ou le seuil choisi), à 90 % et au renouvellement, et le moment où elles s’épuisent à ce rythme.
-- **Connexion à Claude Code en un clic** (Réglages → Général) : les demandes d’approbation arrivent aussitôt au lieu d’être déduites des processus.
+- **Connexion à Claude Code en un clic** (Réglages → Claude Code) : les demandes d’approbation arrivent aussitôt au lieu d’être déduites des processus.
+- **Approuver ou refuser les demandes de Claude Code depuis le panneau** (Réglages → Claude Code, désactivé par défaut) : vous voyez la commande entière et décidez sans passer par le terminal, où vous pouvez toujours répondre. Chaque approbation ne vaut qu’une fois, vos décisions sont consignées uniquement sur ce Mac, et les règles de refus de Claude Code restent prioritaires.
 - **Tokens et coût API estimé** par session, jour et projet pour Claude Code, Codex, Copilot et OpenCode. Le coût n’apparaît que pour les modèles au prix connu et ne correspond pas au prix d’un abonnement.
 - Notifications à la fin d’une tâche longue ou quand un agent a besoin de vous, avec rappels s’il attend encore.
 - **Budget de coût** par jour ou par semaine, avec alerte à 80 % et à 100 %, **résumé hebdomadaire** par notification et **export de l’utilisation en CSV**.
@@ -44,7 +45,7 @@
 ### Système et processus
 
 - Processeur, mémoire, GPU, températures, réseau, disque et batterie, avec historique jusqu’à 7 jours et alertes.
-- Les 5 processus qui consomment le plus de processeur et de mémoire, à quitter d’un clic droit. Sur batterie : les apps qui ont le plus consommé depuis le débranchement, et la santé et les cycles au fil des mois.
+- Les 5 processus qui consomment le plus de processeur et de mémoire, à quitter d’un clic droit ou avec le menu « … ». Sur batterie : les apps qui ont le plus consommé depuis le débranchement, et la santé et les cycles au fil des mois.
 - Applications les plus énergivores, processus les plus lourds et dossiers les plus volumineux.
 - Disque par catégories, avec les couleurs et les unités de macOS. Il est mesuré par dossiers à l’ouverture de la carte, donc approximatif.
 - Test de débit manuel via Cloudflare : environ **32 Mo par test** ; les mesures peuvent être collectées sous forme agrégée.
@@ -99,11 +100,11 @@
 
 ### À votre mesure
 
-Barre des menus configurable, onglets au choix (lesquels, dans quel ordre et lequel s’ouvre), raccourcis ⌥⌘1 à ⌥⌘8 pour chacun, seuils d’alerte à n’importe quelle valeur, raccourci global, profils, thème, couleur, largeur, taille du texte, maintien en éveil (pour une durée ou tant que des agents travaillent), lancement automatique et prise en charge de VoiceOver et de « Réduire les animations ». L’interface est en anglais et en portugais : elle suit la langue du Mac, ou choisissez-la dans Réglages → Général.
+Barre des menus configurable (agents, processeur, mémoire, GPU, température, réseau, batterie et la limite la plus entamée de Claude et Codex), onglets au choix (lesquels, dans quel ordre et lequel s’ouvre), raccourcis ⌥⌘1 à ⌥⌘8 pour chacun, seuils d’alerte à n’importe quelle valeur, raccourci global, profils, thème, couleur, largeur, taille du texte, maintien en éveil (pour une durée ou tant que des agents travaillent), lancement automatique et prise en charge de VoiceOver et de « Réduire les animations ». L’interface est en anglais et en portugais : elle suit la langue du Mac, ou choisissez-la dans Réglages → Général.
 
 Il se comporte comme les autres icônes de la barre des menus : le clic droit ouvre un menu avec les onglets, les raccourcis rapides, les Réglages et Quitter, et cliquer hors du panneau, y compris sur le bureau, le ferme.
 
-Dans le panneau : ⌘1–8 changent d’onglet, ⌘[ et ⌘] vont au précédent et au suivant, ⌘, ouvre les Réglages (dans leur propre fenêtre, avec export et import vers un autre Mac) et ⌘W ferme.
+Dans le panneau : ⌘K cherche n’importe quel outil, onglet ou action (Pomodoro, captures, lire l’écran, organiser les fenêtres…) et, dès que vous tapez, les sessions des agents, les snippets et l’historique du presse-papiers, ⌘1–8 changent d’onglet, ⌘[ et ⌘] vont au précédent et au suivant, ⌘, ouvre les Réglages (dans leur propre fenêtre, avec export et import vers un autre Mac) et ⌘W ferme.
 
 **Raccourcis de l’app au premier plan :** maintenez ⌘ une seconde (ou ⌃⌥/) pour voir les raccourcis clavier de l’app utilisée.
 
@@ -111,7 +112,7 @@ Dans le panneau : ⌘1–8 changent d’onglet, ⌘[ et ⌘] vont au précédent
 
 ### Widget sur l'iPhone
 
-Avec **Réglages → Général → Widget sur l'iPhone** activé, l'app enregistre les métriques dans iCloud chaque minute, et l'app gratuite [Scriptable](https://scriptable.app) les affiche dans un widget de l'écran d'accueil ou de l'écran verrouillé : CPU, mémoire, température et batterie du Mac, agents au travail et en attente de vous, limites de Claude et de Codex et tokens du jour. Le script ([`Resources/Widget/AgentStats.js`](Resources/Widget/AgentStats.js)) apparaît tout seul dans Scriptable quand elle utilise iCloud. Sans Xcode ni compte développeur. iOS décide quand le widget se met à jour (en général toutes les 5 à 15 minutes) ; quand le Mac dort, il affiche la dernière mesure et son heure.
+Avec **Réglages → iPhone → Métriques dans iCloud** activé, l'app enregistre les métriques dans iCloud chaque minute, et l'app gratuite [Scriptable](https://scriptable.app) les affiche dans un widget de l'écran d'accueil ou de l'écran verrouillé : CPU, mémoire, température et batterie du Mac, agents au travail et en attente de vous, limites de Claude et de Codex et tokens du jour. Le script ([`Resources/Widget/AgentStats.js`](Resources/Widget/AgentStats.js)) apparaît tout seul dans Scriptable quand elle utilise iCloud. Sans Xcode ni compte développeur. iOS décide quand le widget se met à jour (en général toutes les 5 à 15 minutes) ; quand le Mac dort, il affiche la dernière mesure et son heure.
 
 ### Commandes `agentstats://`
 

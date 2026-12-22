@@ -36,7 +36,7 @@ struct ActivityHistoryRow: View {
             }
         }
         .padding(.horizontal, DS.md).padding(.vertical, DS.sm)
-        .background(RoundedRectangle(cornerRadius: DS.rControl, style: .continuous).fill(DS.surface))
+        .floatingTile(selected: false, accent: .appAccent, radius: DS.rControl + 2)
         .contentShape(Rectangle())
         .onTapGesture { open() }
         .help("Observada pela primeira vez \(Fmt.ago(record.firstSeen)); duração medida pela app")

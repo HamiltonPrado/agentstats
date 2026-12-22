@@ -28,6 +28,8 @@ struct SettingsSnapshot: Codable, Equatable {
     let accentHex: String
     /// Opcional: os perfis gravados antes de existir continuam a ler-se (nil = não mexe).
     var showLimits: Bool? = nil
+    /// Os limites na barra de menus (também opcional, pela mesma razão).
+    var showBarLimits: Bool? = nil
 
     static let workDefault = SettingsSnapshot(
         barOrder: "agents,cpu,ram,temp,net,gpu,battery",
@@ -46,18 +48,50 @@ struct SettingsSnapshot: Codable, Equatable {
     )
 }
 
-/// Secções das Definições.
+/// Secções das Definições: os separadores na barra da janela, como nas definições do Safari ou do Mail.
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case general, menuBar, panel, appearance, alerts, rules
+    case general, menuBar, panel, alerts, claudeCode, energy, iphone, rules
     var id: String { rawValue }
+
     var title: String {
         switch self {
         case .general: "Geral"
-        case .menuBar: "Barra"
+        case .menuBar: "Barra de menus"
         case .panel: "Painel"
-        case .appearance: "Aspeto"
         case .alerts: "Alertas"
+        case .claudeCode: "Claude Code"
+        case .energy: "Energia"
+        case .iphone: "iPhone"
         case .rules: "Regras"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .menuBar: "menubar.rectangle"
+        case .panel: "rectangle.split.3x1"
+        case .alerts: "bell.badge"
+        case .claudeCode: "terminal"
+        case .energy: "bolt"
+        case .iphone: "iphone"
+        case .rules: "wand.and.stars"
+        }
+    }
+
+    /// A largura do conteúdo das Definições.
+    static let contentWidth: CGFloat = 600
+    /// Uma altura só para todos os separadores (cabe num MacBook Air, com a barra da janela e a do menu).
+    @MainActor static var contentHeight: CGFloat {
+        min(640, max(360, (NSScreen.main?.visibleFrame.height ?? 800) - 150))
+    }
+
+    /// As secções antigas (Aspeto, Perfis, Sobre…) abrem no sítio para onde passaram.
+    static func stored(_ raw: String) -> SettingsSection {
+        switch raw {
+        case "appearance": .panel
+        case "profiles", "about": .general
+        default: SettingsSection(rawValue: raw) ?? .general
         }
     }
 }

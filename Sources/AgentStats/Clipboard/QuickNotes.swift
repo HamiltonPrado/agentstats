@@ -51,7 +51,7 @@ struct QuickNotesCard: View {
                 Text("Notas").font(DS.body.weight(.medium))
                 Spacer()
                 if !store.text.isEmpty {
-                    textLink("Copiar") { ClipboardStore.shared.copy(store.text) }
+                    CopyLink { ClipboardStore.shared.copy(store.text) }
                 }
             }
             TextEditor(text: $store.text)

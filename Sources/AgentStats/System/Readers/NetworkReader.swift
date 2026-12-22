@@ -4,7 +4,7 @@ import IOKit
 
 final class NetworkReader {
     private var prev: [String: (UInt32, UInt32)] = [:]
-    private var lastTime = Date()
+    private var lastTime = ContinuousClock.now   // o relógio do Mac pode ser acertado a meio
     private var accDown: UInt64 = 0
     private var accUp: UInt64 = 0
     private var wifi: WiFiInfo?
@@ -40,8 +40,8 @@ final class NetworkReader {
             s.interface = a.name
         }
 
-        let now = Date()
-        let dt = max(now.timeIntervalSince(lastTime), 0.001)
+        let now = ContinuousClock.now
+        let dt = max(Double(lastTime.duration(to: now) / .seconds(1)), 0.001)
         let (down, up) = Self.delta(current: cur, previous: prev)
         if !prev.isEmpty {
             s.downPerSec = Double(down) / dt

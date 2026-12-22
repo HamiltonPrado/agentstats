@@ -10,17 +10,6 @@ extension SettingsView {
             : L("No iPhone: instala a Scriptable e volta a ligar esta opção. Ou abre iCloud Drive → AgentStats na app Ficheiros e partilha o AgentStats.js para a Scriptable.")
     }
 
-    /// `title` nil: o primeiro grupo de uma secção com o mesmo nome do separador não repete o título.
-    func group<C: View>(_ title: String?, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: DS.sm) {
-            if let title {
-                Text(L(title)).font(DS.meta.weight(.medium)).foregroundStyle(Color.text2)
-                    .padding(.leading, DS.xs)
-            }
-            content().cardStyle()
-        }
-    }
-
     var metricSettings: [MenuBarMetricSetting] {
         [
             .init(id: "agents", icon: "terminal", title: "Agentes", subtitle: "A trabalhar e total", isEnabled: $showAgents),
@@ -30,6 +19,7 @@ extension SettingsView {
             .init(id: "gpu", icon: "cube", title: "GPU", isEnabled: $showGPU),
             .init(id: "net", icon: "network", title: "Rede", subtitle: "Upload e download", isEnabled: $showNet),
             .init(id: "battery", icon: "battery.75percent", title: "Bateria", isEnabled: $showBattery),
+            .init(id: "limits", icon: "gauge.with.needle", title: "Limites do plano", subtitle: "O mais gasto do Claude e do Codex", isEnabled: $showBarLimits),
         ]
     }
 
@@ -54,7 +44,8 @@ extension SettingsView {
             showGPU: showGPU, showNet: showNet, showBattery: showBattery,
             showUsage: showUsage, showActivity: showActivity,
             showRecentSection: showRecentSection, showHistorySection: showHistorySection,
-            density: densityRawValue, theme: appearanceThemeRaw, accentHex: accentHex, showLimits: showLimits
+            density: densityRawValue, theme: appearanceThemeRaw, accentHex: accentHex, showLimits: showLimits,
+            showBarLimits: showBarLimits
         )
     }
 
@@ -85,6 +76,7 @@ extension SettingsView {
         showAgents = snapshot.showAgents; showCPU = snapshot.showCPU; showRAM = snapshot.showRAM
         showTemp = snapshot.showTemp; showGPU = snapshot.showGPU; showNet = snapshot.showNet
         showBattery = snapshot.showBattery
+        if let limits = snapshot.showBarLimits { showBarLimits = limits }
         showUsage = snapshot.showUsage; showActivity = snapshot.showActivity
         showRecentSection = snapshot.showRecentSection; showHistorySection = snapshot.showHistorySection
         densityRawValue = snapshot.density
@@ -110,39 +102,51 @@ extension SettingsView {
         barOrder = ids.joined(separator: ",")
     }
 
-    /// Limite de um alerta: qualquer valor no intervalo, com o valor escrito ao lado.
+    /// Limite de um alerta: o nome, o slider e o valor numa linha, por baixo do interruptor.
     func limit(_ title: String, _ value: Binding<Double>, in range: ClosedRange<Double>, step: Double,
-                       format: @escaping (Double) -> String) -> some View {
+               format: @escaping (Double) -> String) -> some View {
         HStack(spacing: DS.md) {
+            Text(L(title)).font(DS.meta).foregroundStyle(Color.text2).frame(width: 150, alignment: .leading)
             // Sem "step" no Slider: o macOS desenhava uma marca por passo. Arredonda-se aqui.
             Slider(value: Binding(get: { value.wrappedValue },
                                   set: { value.wrappedValue = min(max(($0 / step).rounded() * step, range.lowerBound), range.upperBound) }),
                    in: range)
-                .controlSize(.small)
+                .controlSize(.small).labelsHidden()
                 .accessibilityLabel(L(title))
                 .accessibilityValue(L(format(value.wrappedValue)))
             Text(L(format(value.wrappedValue)))
-                .font(DS.body.monospacedDigit())
+                .font(DS.body.monospacedDigit()).foregroundStyle(Color.primary)
                 .lineLimit(1).fixedSize()
-                .frame(minWidth: 48, alignment: .trailing)
+                .frame(minWidth: 64, alignment: .trailing)
         }
-        .padding(.leading, 28)
     }
 
-    /// Ícones de linha, todos do mesmo tamanho e na cor do texto secundário.
-    func icon(_ name: String) -> some View {
-        Image(systemName: name).font(DS.body).foregroundStyle(Color.text2).frame(width: 16)
-    }
-
-    func row(_ iconName: String, _ title: String, _ sub: String?, _ binding: Binding<Bool>) -> some View {
+    /// Uma linha que se pode reordenar e ligar: ícone, nome, setas e interruptor (métricas da barra e separadores).
+    func orderRow(icon: String, title: String, subtitle: String?, isOn: Binding<Bool>, first: Bool, last: Bool,
+                  locked: Bool = false, move: @escaping (Int) -> Void) -> some View {
         HStack(spacing: DS.md) {
-            icon(iconName)
+            Image(systemName: "line.3.horizontal").font(DS.meta).foregroundStyle(Color.text3).accessibilityHidden(true)
+            Image(systemName: icon).font(DS.body).foregroundStyle(Color.text2).frame(width: 18).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(L(title)).font(DS.body).lineLimit(1)
-                if let sub { Text(L(sub)).font(DS.meta).foregroundStyle(Color.text3).lineLimit(2) }
+                Text(L(title)).font(.system(size: 13)).foregroundStyle(isOn.wrappedValue ? Color.primary : Color.text3)
+                if let subtitle { Text(L(subtitle)).font(DS.meta).foregroundStyle(Color.text3) }
             }
-            Spacer()
-            Toggle("", isOn: binding).toggleStyle(.switch).controlSize(.mini).labelsHidden()
+            Spacer(minLength: DS.sm)
+            HStack(spacing: 2) {
+                Button { move(-1) } label: { Image(systemName: "chevron.up").frame(width: 18, height: 18) }
+                    .disabled(first)
+                    .help(String(localized: "Mover \(L(title)) para cima"))
+                    .accessibilityLabel(String(localized: "Mover \(L(title)) para cima"))
+                Button { move(1) } label: { Image(systemName: "chevron.down").frame(width: 18, height: 18) }
+                    .disabled(last)
+                    .help(String(localized: "Mover \(L(title)) para baixo"))
+                    .accessibilityLabel(String(localized: "Mover \(L(title)) para baixo"))
+            }
+            .buttonStyle(.borderless).font(DS.meta).foregroundStyle(Color.text2)
+            Toggle(L(title), isOn: isOn).toggleStyle(.switch).controlSize(.small).labelsHidden()
+                .disabled(locked)   // fica sempre pelo menos um
         }
+        .padding(.horizontal, DS.md).padding(.vertical, subtitle == nil ? 8 : 7)
+        .contentShape(Rectangle())
     }
 }

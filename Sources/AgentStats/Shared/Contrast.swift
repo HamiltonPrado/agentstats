@@ -62,7 +62,9 @@ struct Tone: Sendable {
 enum Contrast {
     static let minimum = 4.5
 
-    static let panel = Tone(light: RGB(0xF4F4F4), dark: RGB(0x242424))
+    static let panel = Tone(light: RGB(0xF2F2F4), dark: RGB(0x1F1F22))
+    /// Os cartões: um passo acima do painel (branco no claro, grafite mais claro no escuro).
+    static let card = Tone(light: RGB(0xFFFFFF), dark: RGB(0x2C2C30))
     /// A pior superfície onde há texto: `raised` dentro de um cartão.
     static let backdrop = Tone(light: RGB(0xD9D9D9), dark: RGB(0x3B3B3B))
 

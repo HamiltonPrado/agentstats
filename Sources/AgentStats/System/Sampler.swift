@@ -7,6 +7,8 @@ struct SampleRequest: Sendable {
     var agents: Bool
     var usage: Bool
     var energy: Bool
+    /// A GPU está à vista: ler várias vezes por segundo e dar a média.
+    var gpuContinuous = false
     var disabled: Set<String>
 }
 
@@ -20,6 +22,8 @@ struct AgentsSample: Sendable {
 
 /// Resultado imutável de uma volta: atravessa do `Sampler` para o main actor como valor.
 struct Sample: Sendable {
+    /// Os segundos que as taxas (CPU, rede, disco, GPU) medem. Zero: são as da volta anterior.
+    var interval: Double
     var cpu: CPUSample
     var memory: MemorySample
     var network: NetworkSample
@@ -50,15 +54,39 @@ actor Sampler {
     private let openCodeReader = OpenCodeReader()
     private let usageTracker = UsageTracker()
     private let energyReader = EnergyReader()
+    private let gpuSampler = GPUSampler()
+
+    private struct Rates {
+        var cpu: CPUSample
+        var network: NetworkSample
+        var disk: DiskSample
+        var gpu: Double?
+    }
+    private var lastRates: (at: ContinuousClock.Instant, rates: Rates)?
+    /// Abaixo disto uma taxa é sobretudo ruído: abrir o painel logo a seguir a uma amostra dava picos falsos.
+    static let minimumInterval = 0.5
+
+    private func rates(_ r: SampleRequest) -> (Rates, interval: Double) {
+        let now = ContinuousClock.now
+        let elapsed = lastRates.map { Double($0.at.duration(to: now) / .seconds(1)) }
+        if let lastRates, let elapsed, elapsed < Self.minimumInterval { return (lastRates.rates, 0) }
+        let new = Rates(cpu: cpuReader.read(), network: netReader.read(),
+                        disk: r.disabled.contains("disk") ? DiskSample() : diskReader.read(),
+                        gpu: r.disabled.contains("gpu") ? nil : gpuSampler.average(continuous: r.gpuContinuous))
+        lastRates = (now, new)
+        return (new, elapsed ?? 0)   // a primeira leitura só serve de ponto de partida
+    }
 
     func sample(_ r: SampleRequest) -> Sample {
         let off = r.disabled
+        let (rates, interval) = rates(r)
         var s = Sample(
-            cpu: cpuReader.read(),
+            interval: interval,
+            cpu: rates.cpu,
             memory: MemoryReader.read(),
-            network: netReader.read(),
-            disk: off.contains("disk") ? DiskSample() : diskReader.read(),
-            gpu: off.contains("gpu") ? nil : GPUReader.read(),
+            network: rates.network,
+            disk: rates.disk,
+            gpu: rates.gpu,
             temps: r.temps ? tempReader.read() : nil,
             battery: r.battery ? BatteryReader.read() : nil
         )

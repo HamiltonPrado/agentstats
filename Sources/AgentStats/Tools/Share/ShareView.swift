@@ -183,7 +183,7 @@ struct ShareView: View {
             TextField("Nome da rede", text: $store.wifiSSID).textFieldStyle(.roundedBorder).font(DS.body)
             if store.wifiSSID.isEmpty && !location.allowed && !store.isDemo {
                 // Sem Localização, o macOS não diz o nome da rede atual.
-                textLink("Usar a rede atual (pede acesso à Localização)", color: .accentColor) {
+                textLink("Usar a rede atual (pede acesso à Localização)", color: .appAccent) {
                     location.undecided ? location.request() : location.openSettings()
                 }
             }

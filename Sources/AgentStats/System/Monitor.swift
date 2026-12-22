@@ -130,7 +130,12 @@ final class Monitor {
     @ObservationIgnored var lastAgentHistorySave = Date.distantPast
 
     var workingCount: Int { sessions.filter { $0.state.isWorking }.count }
-    var needsAttentionCount: Int { sessions.filter { $0.state.needsAttention }.count }
+    var needsAttentionCount: Int {
+        // Um pedido pode chegar antes de a sessão aparecer na lista.
+        let known = Set(sessions.map(\.id))
+        return sessions.filter { $0.state.needsAttention }.count
+            + Set(ApprovalStore.shared.requests.map(\.transcript)).subtracting(known).count
+    }
     var liveAgentCount: Int { agents.filter { !$0.isSubagent }.count }
     /// Limites que ainda valem (as janelas que já renovaram saem).
     var planLimits: [PlanLimits] {
@@ -159,6 +164,11 @@ final class Monitor {
         keepAwakeController.keepDisplayOn = keepDisplayOn
         sample()
         restart()
+        // As taxas precisam de duas leituras: a segunda vem já, para a barra não começar com 0%.
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.7))
+            self?.sample()
+        }
         // @Sendable: o sistema chama esta resposta numa fila de fundo. Sem isto, a closure herdava o
         // main actor do init e, compilada com o Swift do Xcode 16, a app rebentava ao arrancar (v1.16).
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { @Sendable _, _ in }
@@ -182,8 +192,9 @@ final class Monitor {
             agents: panelOpen || tick % 2 == 1 || agents.isEmpty,                       // painel fechado: de 4 em 4 s
             usage: !off.contains("usage") && tick % 5 == 1,                             // de 10 em 10 s
             energy: !off.contains("energy") && (tick == 1 || tick % 5 == 3),           // de 10 em 10 s
+            gpuContinuous: panelOpen || MenuBarMetric.gpu.isOn,
             disabled: off)
-        if !off.contains("limits") && Pref.bool(PrefKey.showLimits, true) { refreshClaudeLimits() }
+        if !off.contains("limits") && (Pref.bool(PrefKey.showLimits, true) || MenuBarMetric.limits.isOn) { refreshClaudeLimits() }
         // O Task herda o main actor; o trabalho pesado corre no ator Sampler e volta como um valor.
         Task {
             let s = await sampler.sample(request)
@@ -265,28 +276,58 @@ final class Monitor {
             energySinceUnplug.add(e, onBattery: onBattery, now: Date())
         }
         if let a = s.agents {
+            readSessions = a.sessions
+            let live = ApprovalStore.shared.marking(a.sessions)
             topProcesses = a.topCPU
             topMemory = a.topMemory
             agents = a.agents
-            handleTransitions(a.sessions)
-            updateAgentHistory(a.sessions)
-            checkWaitingReminders(a.sessions)
-            if a.sessions.contains(where: { $0.state.isWorking }) { lastWorking = Date() }
-            sessions = a.sessions
+            handleTransitions(live)
+            updateAgentHistory(live)
+            checkWaitingReminders(live)
+            if live.contains(where: { $0.state.isWorking }) { lastWorking = Date() }
+            sessions = live
         }
         thermal = ProcessInfo.processInfo.thermalState
         uptime = Sys.uptime
-        cpuHistory.push(s.cpu.total)
-        memHistory.push(s.memory.usage)
-        gpuHistory.push(s.gpu ?? 0)
-        downHistory.push(s.network.downPerSec)
-        upHistory.push(s.network.upPerSec)
+        if s.interval > 0 {   // sem medição nova, os gráficos não repetem o ponto anterior
+            cpuHistory.push(s.cpu.total)
+            memHistory.push(s.memory.usage)
+            gpuHistory.push(s.gpu ?? 0)
+            downHistory.push(s.network.downPerSec)
+            upHistory.push(s.network.upPerSec)
+        }
+        if let shown = barAverage.add(latestReadings, interval: s.interval,
+                                      window: BarAverage.window(refresh: refreshInterval, panelOpen: panelOpen)) {
+            averagedBar = shown
+        }
         checkAlerts()
         checkLimitAlerts()
         checkBudgetAndSummary()
         updateAgentAwake()
         recordMinute()
         exportForWidget()
+        onUpdate?()
+    }
+
+    @ObservationIgnored private var barAverage = BarAverage()
+    private var averagedBar: BarReadings?
+
+    private var latestReadings: BarReadings {
+        BarReadings(cpu: cpu.total, ram: memory.usage, gpu: gpu, temp: temps?.cpuMax,
+                    up: network.upPerSec, down: network.downPerSec)
+    }
+
+    /// O que a barra de menus mostra: a média desde a última vez que mudou.
+    var bar: BarReadings { averagedBar ?? latestReadings }
+
+    /// As sessões como foram lidas, antes de lhes juntar os pedidos abertos.
+    @ObservationIgnored private var readSessions: [AgentSession] = []
+
+    /// Chegou ou saiu um pedido de autorização: mostra-se (e avisa-se) já, sem esperar pela próxima leitura.
+    func approvalsChanged() {
+        let live = ApprovalStore.shared.marking(readSessions)
+        handleTransitions(live)
+        sessions = live
         onUpdate?()
     }
 
@@ -317,6 +358,7 @@ final class Monitor {
         if let done = minuteAcc.add(cpu: cpu.total, mem: memory.usage, temp: temps?.cpuMax, battery: battery.map(\.percent),
                                     working: workingCount, attention: needsAttentionCount > 0, at: now) {
             day = History24h.pruned(day + [done], now: now)
+            ApprovalStore.shared.check()   // de minuto a minuto
         }
         if now.timeIntervalSince(lastHistorySave) > 5 * 60 { saveHistory() }
     }

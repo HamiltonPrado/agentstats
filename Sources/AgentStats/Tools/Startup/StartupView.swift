@@ -51,7 +51,7 @@ struct StartupView: View {
                 if store.busy.contains(item.id) {
                     ProgressView().controlSize(.small)
                 } else if item.canToggle {
-                    textLink(item.disabled ? "Ligar" : "Desligar", color: item.disabled ? .accentColor : .text2) {
+                    textLink(item.disabled ? "Ligar" : "Desligar", color: item.disabled ? .appAccent : .text2) {
                         if item.disabled { Task { await store.set(item, enabled: true) } } else { store.confirming = item.id }
                     }
                 }

@@ -112,8 +112,10 @@ struct QuickTogglesView: View {
                 Image(systemName: symbol).font(DS.meta.weight(.medium))
                 Text(L(title)).font(DS.meta).lineLimit(1)
             }
-            .foregroundStyle(on ? Color.accentColor : Color.primary)
-            .raisedTile(height: 26)
+            .foregroundStyle(on ? Color.appAccent : Color.primary)
+            .frame(maxWidth: .infinity).frame(height: 28)
+            .floatingTile(selected: on, accent: .appAccent, radius: DS.rControl + 1)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(L(help))

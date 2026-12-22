@@ -10,10 +10,35 @@ enum Snapshot {
         override var isMainWindow: Bool { true }
     }
 
+    /// As preferências de quem corre as capturas (largura, densidade, ordem…) nunca aparecem nelas: os valores de
+    /// origem tapam as gravadas, só neste processo. O que vier na linha de comandos continua a mandar.
+    private static func useNeutralPreferences() {
+        var neutral: [String: Any] = [
+            PanelWidth.defaultsKey: PanelWidth.normal.rawValue, TextSize.defaultsKey: TextSize.normal.rawValue,
+            PrefKey.accentHex: PrefKey.defaultAccentHex, PrefKey.showLimits: true,
+            PrefKey.toolsSection: ToolSection.windows.rawValue,
+            "appearance.theme": PanelTheme.system.rawValue, "panel.density": PanelDensity.normal.rawValue,
+            "panel.showUsage": true, "panel.showActivity": true,
+            "agents.showRecent": false, "agents.showRecentSection": true, "agents.showHistorySection": true,
+            TabLayout.orderKey: "", TabLayout.hiddenKey: "", TabLayout.startKey: TabLayout.lastUsed, TabLayout.shortcutsKey: false,
+            "usage.expanded": false, "proc.sortByMem": false, "system.detail": "cpu",
+            "capture.copy": true, "capture.microphone": false, "capture.clicks": false, "capture.qrOpen": false,
+            "screen.colorFormat": "hex", "cleaning.minutes": 2, "files.onlyOld": false,
+            "profiles.active": "custom", "windows.shortcuts": true, "budget.enabled": false,
+            "hotkey": GlobalHotKey.defaultPreset, MicMute.hotkeyKey: MicMute.defaultPreset,
+            MenuBarStyle.defaultsKey: MenuBarStyle.labeled.rawValue, MenuBarDrawer.colorDotKey: false,
+            MenuBarDrawer.metricOrderKey: MenuBarMetric.defaultOrder,
+        ]
+        for metric in MenuBarMetric.allCases { neutral[metric.key] = metric.defaultOn }
+        let given = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        UserDefaults.standard.setVolatileDomain(neutral.merging(given) { _, cli in cli }, forName: UserDefaults.argumentDomain)
+    }
+
     static func write(to dir: String) {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         let folder = URL(fileURLWithPath: dir)
+        useNeutralPreferences()
         let m = DemoData.load()
         if ProcessInfo.processInfo.environment["AGENTSTATS_FAKE_ALERT"] != nil {
             m.activeAlerts = [
@@ -26,7 +51,18 @@ enum Snapshot {
         var failed = false
         for scheme in [ColorScheme.light, .dark] {
             let dark = scheme == .dark
-            for tab in Tab.allCases {
+            // As Definições são uma janela própria, com barra lateral: captura-se a janela.
+            let fake = ProcessInfo.processInfo.environment["AGENTSTATS_FAKE_APPROVAL"] != nil
+            for section in [fake ? SettingsSection.claudeCode : .general] {
+                let view = SettingsWindowContent(section: section)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .environment(m)
+                    .environment(\.colorScheme, scheme)
+                    .environment(\.controlActiveState, .key)
+                let file = folder.appendingPathComponent("settings-\(dark ? "dark" : "light").png")
+                if !render(AnyView(view), dark: dark, scale: 2, to: file) { failed = true }
+            }
+            for tab in Tab.allCases where tab != .settings {
                 let view = PanelView(forcedTab: tab, scrollable: false)
                     .fixedSize(horizontal: false, vertical: true)
                     .environment(m)
@@ -36,6 +72,14 @@ enum Snapshot {
                 let file = folder.appendingPathComponent("\(tab.rawValue)-\(dark ? "dark" : "light").png")
                 if !render(AnyView(view), dark: dark, scale: 2, to: file) { failed = true }
             }
+        }
+        for scheme in [ColorScheme.light, .dark] {
+            let view = PanelView(forcedTab: .agents, forcedPalette: true, scrollable: false)
+                .fixedSize(horizontal: false, vertical: true)
+                .environment(m).environment(\.colorScheme, scheme).environment(\.controlActiveState, .key)
+                .background(Color.panel)
+            let file = folder.appendingPathComponent("palette-\(scheme == .dark ? "dark" : "light").png")
+            if !render(AnyView(view), dark: scheme == .dark, scale: 2, to: file) { failed = true }
         }
         let bar = MenuBarLabel().environment(m).padding(4).background(Color.white)
         if !render(AnyView(bar), dark: false, scale: 3, to: folder.appendingPathComponent("menubar.png")) { failed = true }

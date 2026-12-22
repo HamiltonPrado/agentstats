@@ -76,4 +76,57 @@ struct AuditFixTests {
         m.reloadFromDefaults()
         #expect(m.cpuThreshold == 0.42)
     }
+
+    @Test func paletteMatchesWithoutAccentsAndRanksTitleStarts() {
+        #expect(PaletteMatch.score(title: "Metade esquerda", keywords: "", query: "metade") != nil)
+        #expect(PaletteMatch.score(title: "Ícones da secretária", keywords: "", query: "icones") != nil)
+        #expect(PaletteMatch.score(title: "Janelas", keywords: "", query: "gif") == nil)
+        // Todas as palavras têm de aparecer
+        #expect(PaletteMatch.score(title: "Metade esquerda", keywords: "janela", query: "janela esquerda") != nil)
+        #expect(PaletteMatch.score(title: "Metade esquerda", keywords: "janela", query: "janela direita") == nil)
+        // O início do título vale mais do que o meio
+        let start = PaletteMatch.score(title: "Captura: Área", keywords: "", query: "cap")!
+        let middle = PaletteMatch.score(title: "Ler a captura", keywords: "", query: "cap")!
+        #expect(start > middle)
+    }
+
+    @MainActor private func command(_ id: String, _ title: String, group: String, verbatim: Bool = false) -> PaletteCommand {
+        PaletteCommand(id: id, title: title, group: group, symbol: "circle", verbatim: verbatim) {}
+    }
+
+    @Test @MainActor func paletteKeepsGroupsTogetherAndCapsContent() {
+        var list = [command("a", "Captura: Área", group: "Ações"), command("t", "Captura", group: "Ir para"),
+                    command("b", "Ver captura", group: "Ações")]
+        for i in 0..<20 { list.append(command("c\(i)", "captura \(i)", group: "Clipboard", verbatim: true)) }
+        let groups = PaletteMatch.filter(list, query: "captura").map(\.group)
+        // Cada grupo aparece uma só vez, seguido
+        var runs: [String] = []
+        for g in groups where runs.last != g { runs.append(g) }
+        #expect(Set(runs).count == runs.count)
+        #expect(groups.filter { $0 == "Clipboard" }.count == PaletteMatch.maxContentPerGroup)
+        #expect(groups.filter { $0 == "Ações" }.count == 2)
+    }
+
+    @Test @MainActor func paletteNeverTranslatesUserText() {
+        #expect(command("x", "Rede", group: "Clipboard", verbatim: true).display == "Rede")
+    }
+
+    @Test func menuBarShowsTheTightestLimitWithAShortName() {
+        let five = LimitWindow(id: "claude.five_hour", label: "5 horas", usedPercent: 42, duration: 5 * 3600)
+        let week = LimitWindow(id: "claude.seven_day", label: "Semana", usedPercent: 78)   // sem duração: sai do id
+        let limits = PlanLimits(provider: .claude, plan: nil, windows: [five, week], observedAt: Date())
+        #expect(limits.tightest == week)
+        #expect(five.shortLabel == "5H")
+        #expect(week.shortLabel == "7D")
+        #expect(LimitWindow(id: "codex.primary", label: "30 dias", usedPercent: 1, duration: 30 * 86_400).shortLabel == "30D")
+        #expect(LimitWindow(id: "codex.primary", label: "Sessão", usedPercent: 1).shortLabel.isEmpty)
+        #expect(PlanLimits(provider: .codex, plan: nil, windows: [], observedAt: Date()).tightest == nil)
+    }
+
+    @Test func plansSavedBeforeTheLimitsMetricStillLoad() throws {
+        var old = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(SettingsSnapshot.workDefault)) as? [String: Any])
+        old["showBarLimits"] = nil
+        let read = try JSONDecoder().decode(SettingsSnapshot.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(read.showBarLimits == nil)
+    }
 }

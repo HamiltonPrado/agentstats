@@ -12,6 +12,8 @@ struct MenuBarLabel: View {
     @AppStorage(MenuBarMetric.battery.key) var showBattery = MenuBarMetric.battery.defaultOn
     @AppStorage(MenuBarMetric.temp.key) var showTemp = MenuBarMetric.temp.defaultOn
 
+    @AppStorage(MenuBarMetric.limits.key) var showLimits = MenuBarMetric.limits.defaultOn
+
     var body: some View {
         Image(nsImage: render())
     }

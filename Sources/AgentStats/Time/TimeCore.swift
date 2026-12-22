@@ -49,9 +49,25 @@ enum WorldClock {
 
     static func encode(_ zones: [TimeZone]) -> String { zones.map(\.identifier).joined(separator: ",") }
 
-    /// "Europe/Lisbon" → "Lisbon"; "America/Sao_Paulo" → "Sao Paulo".
-    static func city(_ z: TimeZone) -> String {
-        (z.identifier.split(separator: "/").last.map(String.init) ?? z.identifier).replacingOccurrences(of: "_", with: " ")
+    /// O nome de cada cidade no idioma da app: "Asia/Tokyo" → "Tóquio" ou "Tokyo". Feito uma vez (cerca de 15 ms).
+    static let names = names(locale: Locale(identifier: appIsEnglish ? "en_US" : "pt_PT"))
+
+    static func names(locale: Locale) -> [String: String] {
+        let f = DateFormatter()
+        f.locale = locale
+        f.dateFormat = "VVV"
+        var out: [String: String] = [:]
+        for id in TimeZone.knownTimeZoneIdentifiers where id.contains("/") {   // "GMT" não é uma cidade
+            guard let z = TimeZone(identifier: id) else { continue }
+            f.timeZone = z
+            out[id] = f.string(from: Date(timeIntervalSince1970: 0))
+        }
+        return out
+    }
+
+    /// Sem nome traduzido, sai do identificador: "America/Sao_Paulo" → "Sao Paulo".
+    static func city(_ z: TimeZone, names: [String: String] = names) -> String {
+        names[z.identifier] ?? (z.identifier.split(separator: "/").last.map(String.init) ?? z.identifier).replacingOccurrences(of: "_", with: " ")
     }
 
     /// "+1 h", "−3 h 30", "mesma hora".
@@ -76,11 +92,13 @@ enum WorldClock {
 
     static func time(_ z: TimeZone, at date: Date) -> String { Fmt.hm(date, timeZone: z) }
 
-    /// Procura por cidade ou identificador.
-    static func search(_ text: String, in all: [String] = TimeZone.knownTimeZoneIdentifiers, limit: Int = 8) -> [TimeZone] {
+    /// Procura pelo nome da cidade no idioma da app ou pelo identificador (em inglês).
+    static func search(_ text: String, in all: [String] = TimeZone.knownTimeZoneIdentifiers,
+                       names: [String: String] = names, limit: Int = 8) -> [TimeZone] {
         let q = text.trimmingCharacters(in: .whitespaces)
         guard q.count >= 2 else { return [] }
-        return all.filter { $0.replacingOccurrences(of: "_", with: " ").localizedStandardContains(q) }
+        return all.filter { $0.replacingOccurrences(of: "_", with: " ").localizedStandardContains(q)
+                || names[$0]?.localizedStandardContains(q) == true }
             .prefix(limit).compactMap(TimeZone.init(identifier:))
     }
 }

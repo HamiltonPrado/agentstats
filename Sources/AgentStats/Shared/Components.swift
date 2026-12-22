@@ -20,10 +20,10 @@ struct DropZone: View {
                 }
                 Text(L(text)).font(DS.meta)
             }
-            .foregroundStyle(targeted.value ? Color.accentColor : Color.text2)
+            .foregroundStyle(targeted.value ? Color.appAccent : Color.text2)
             .frame(maxWidth: .infinity).frame(height: 76)
             .background(RoundedRectangle(cornerRadius: DS.rControl, style: .continuous)
-                .strokeBorder(targeted.value ? Color.accentColor : Color.text3.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                .strokeBorder(targeted.value ? Color.appAccent : Color.text3.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

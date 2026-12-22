@@ -71,23 +71,54 @@ struct SystemView: View {
         return Button { withAnimation(Motion.ease(0.16)) { selected = metric } } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L(d.title)).font(DS.meta).foregroundStyle(Color.text2).lineLimit(1).minimumScaleFactor(0.75)
-                Text(L(d.value)).font(DS.figure).foregroundStyle(d.valueColor).lineLimit(1).minimumScaleFactor(0.8)
+                Text(L(d.value)).font(DS.figure).foregroundStyle(d.valueColor)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                     // Os números mudam a cada amostra: rolam em vez de saltar (sem animação com "Reduzir movimento").
                     .contentTransition(.numericText())
                     .animation(Motion.ease(0.25), value: d.value)
                 Text(L(d.sub)).font(DS.meta.monospacedDigit()).foregroundStyle(Color.text3).lineLimit(1).minimumScaleFactor(0.75)
+                tileGraph(metric, color: d.valueColor == .primary ? agentAccentColor : d.valueColor)
+                    .frame(height: 14).padding(.top, 2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, DS.md).padding(.vertical, DS.sm)
-            .background(RoundedRectangle(cornerRadius: DS.rControl + 2, style: .continuous).fill(isSel ? DS.raised : DS.surface))
-            .overlay(RoundedRectangle(cornerRadius: DS.rControl + 2, style: .continuous)
-                .strokeBorder(isSel ? agentAccentColor.opacity(0.6) : DS.hairline, lineWidth: 1))
+            .floatingTile(selected: isSel, accent: agentAccentColor)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(d.title): \(d.value), \(d.sub)")
         .accessibilityHint(String(localized: "Mostra o detalhe: \(L(d.title))"))
         .accessibilityAddTraits(isSel ? .isSelected : [])
+    }
+
+    /// No fundo do cartão, a toda a largura (ao lado do número só cabia nos painéis largos): o último minuto,
+    /// ou, no disco e na bateria, que quase não mudam num minuto, uma barra com o nível.
+    @ViewBuilder private func tileGraph(_ metric: Metric, color: Color) -> some View {
+        if let h = history(metric), h.values.count > 2 {
+            MiniTrend(values: h.values, range: sparkRange(metric, h.values), color: color).accessibilityHidden(true)
+        } else if metric == .disk {
+            Bar(value: m.disk.usage, color: color, height: 4)
+        } else if metric == .battery, let b = m.battery {
+            Bar(value: b.percent, color: color, height: 4)
+        } else {
+            Color.clear
+        }
+    }
+
+    private func history(_ metric: Metric) -> History? {
+        switch metric {
+        case .cpu: m.cpuHistory
+        case .memory: m.memHistory
+        case .temp: m.tempHistory
+        case .gpu: m.gpu == nil ? nil : m.gpuHistory
+        default: nil
+        }
+    }
+
+    /// Percentagens de 0 a 1; a temperatura entre o mínimo e o máximo do minuto (senão a linha era plana).
+    private func sparkRange(_ metric: Metric, _ values: [Double]) -> ClosedRange<Double> {
+        guard metric == .temp, let lo = values.min(), let hi = values.max() else { return 0...1 }
+        return (lo - 2)...max(hi + 2, lo + 6)
     }
 
     private var networkStrip: some View {
@@ -108,9 +139,7 @@ struct SystemView: View {
                 .frame(height: 28)
             }
             .padding(.horizontal, DS.md).padding(.vertical, DS.sm)
-            .background(RoundedRectangle(cornerRadius: DS.rCard, style: .continuous).fill(isSel ? DS.raised : DS.surface))
-            .overlay(RoundedRectangle(cornerRadius: DS.rCard, style: .continuous)
-                .strokeBorder(isSel ? agentAccentColor.opacity(0.6) : DS.hairline, lineWidth: 1))
+            .floatingTile(selected: isSel, accent: agentAccentColor)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -159,10 +188,10 @@ struct SystemView: View {
             StatRow(label: "Sistema", value: Fmt.pct(m.cpu.system))
             StatRow(label: "Carga média 1 · 5 · 15 min",
                     value: [m.cpu.load.0, m.cpu.load.1, m.cpu.load.2].map { Fmt.num($0, 2) }.joined(separator: " · "))
+            StatRow(label: "Chip", value: m.machine.replacingOccurrences(of: "Apple ", with: ""))
             if let p = m.pCores, let e = m.eCores { StatRow(label: "Núcleos", value: String(localized: "\(p) de desempenho, \(e) de eficiência")) }
             Divider().opacity(0.5)
             DayChart(samples: m.day, value: { $0.cpu }, maxValue: 1, title: "CPU", format: Fmt.pct)
-            StatRow(label: "Chip", value: m.machine.replacingOccurrences(of: "Apple ", with: ""))
             topProcesses(byMemory: false)
         }
     }
@@ -210,7 +239,6 @@ struct SystemView: View {
                 ForEach(list) { p in ProcRow(p: p, sortByMem: byMemory, maxValue: maxValue) }
             }
             .padding(.horizontal, -DS.sm)
-            Text("Botão direito num processo para o terminar").font(DS.meta).foregroundStyle(Color.text3)
         }
     }
 
@@ -240,7 +268,7 @@ struct SystemView: View {
     @ViewBuilder private var batteryDetail: some View {
         if let b = m.battery {
             Card(title: "Bateria", icon: batteryIcon(b), trailing: Fmt.pct(b.percent)) {
-                Bar(value: b.percent, color: b.percent < 0.15 && !b.isCharging ? .red : .accentColor, height: 6)
+                Bar(value: b.percent, color: b.percent < 0.15 && !b.isCharging ? .red : .appAccent, height: 6)
                 StatRow(label: "Estado", value: b.isCharging ? "A carregar" : b.externalPower ? "Ligada à corrente" : "Na bateria")
                 if let mins = b.minutesRemaining {
                     StatRow(label: b.isCharging ? "Até carga completa" : "Tempo restante", value: Fmt.minutes(mins))
@@ -350,7 +378,7 @@ struct SystemView: View {
     private var vpnRow: some View {
         let on: Bool = !extras.vpns.isEmpty
         let value: String = on ? extras.vpns.joined(separator: ", ") : "Desligada"
-        let color: Color = on ? Color.accentColor : Color.primary
+        let color: Color = on ? Color.appAccent : Color.primary
         return StatRow(label: "VPN", value: value, valueColor: color)
     }
 
@@ -365,7 +393,7 @@ struct SystemView: View {
                     .lineLimit(1).minimumScaleFactor(0.8)
                 IconButton(systemName: "arrow.clockwise", help: "Ver outra vez") { Task { await extras.fetchPublicIP() } }
             } else {
-                textLink("Ver", color: .accentColor) { Task { await extras.fetchPublicIP() } }
+                textLink("Ver", color: .appAccent) { Task { await extras.fetchPublicIP() } }
                     .help("Pergunta ao Cloudflare. Só quando carregas aqui.")
             }
         }
@@ -409,7 +437,7 @@ struct SystemView: View {
 
     private var networkDetail: some View {
         Card(title: "Rede", icon: "network", trailing: m.network.interface) {
-            StatRow(label: "Download", value: Fmt.rate(m.network.downPerSec), swatch: .accentColor)
+            StatRow(label: "Download", value: Fmt.rate(m.network.downPerSec), swatch: .appAccent)
             StatRow(label: "Upload", value: Fmt.rate(m.network.upPerSec), swatch: .secondary)
             Divider().opacity(0.5)
             StatRow(label: "Recebido desde que a app abriu", value: Fmt.bytes(m.network.totalDown))
@@ -420,7 +448,7 @@ struct SystemView: View {
             if let w = m.network.wifi { wifiSection(w) }
             Divider().opacity(0.5)
             if let result = speed.result {
-                StatRow(label: "Velocidade de download", value: String(localized: "\(Fmt.num(result.downloadMbps, 1)) Mbps"), swatch: .accentColor)
+                StatRow(label: "Velocidade de download", value: String(localized: "\(Fmt.num(result.downloadMbps, 1)) Mbps"), swatch: .appAccent)
                 StatRow(label: "Velocidade de upload", value: String(localized: "\(Fmt.num(result.uploadMbps, 1)) Mbps"), swatch: .secondary)
                 StatRow(label: "Latência", value: String(localized: "\(Fmt.num(result.latencyMs, 0)) ms"))
             }
@@ -485,3 +513,23 @@ struct SystemView: View {
     }
 }
 
+/// Uma linha pequena com a evolução recente de um valor (nos cartões do Sistema).
+struct MiniTrend: View {
+    let values: [Double]
+    var range: ClosedRange<Double> = 0...1
+    var color: Color = .appAccent
+
+    var body: some View {
+        Canvas { context, size in
+            guard values.count > 1 else { return }
+            let span = max(range.upperBound - range.lowerBound, .ulpOfOne)
+            var path = Path()
+            for (i, v) in values.enumerated() {
+                let x = size.width * CGFloat(i) / CGFloat(values.count - 1)
+                let y = size.height * (1 - CGFloat(min(max((v - range.lowerBound) / span, 0), 1)))
+                i == 0 ? path.move(to: CGPoint(x: x, y: y)) : path.addLine(to: CGPoint(x: x, y: y))
+            }
+            context.stroke(path, with: .color(color.opacity(0.7)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
+        }
+    }
+}

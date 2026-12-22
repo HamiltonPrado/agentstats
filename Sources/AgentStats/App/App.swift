@@ -16,6 +16,10 @@ enum AgentStatsApp {
     }
 
     static func handleCommandLine() {
+        if CommandLine.arguments.contains(ClaudeHook.permissionMarker) {
+            ApprovalHook.run()
+            exit(0)
+        }
         if CommandLine.arguments.contains("--hook") {
             // Chamado pelo hook de Notification do Claude Code: grava o evento e sai, sem escrever nada.
             HookEvents.record(stdin: FileHandle.standardInput.readDataToEndOfFile())
@@ -74,10 +78,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         CaptureStore.shared.stopOrphan()
         AppState.controller = controller
         HookEvents.prune()
+        ClaudeHookStore.shared.onApprovals = { ApprovalStore.shared.setListening($0) }
         ClaudeHookStore.shared.refresh()
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 CaptureStore.shared.shutdown()
+                ApprovalStore.shared.setListening(false)
                 CleaningModeStore.shared.stop(.system)
                 AppState.controller?.saveHistory()
             }
@@ -92,10 +98,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
-    // Clicar numa notificação de um agente traz para a frente a app onde ele corre.
+    // Clicar numa notificação de um agente abre o pedido no painel, ou traz para a frente a app onde ele corre.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard let id = response.notification.request.content.userInfo["session"] as? String else { return }
-        await MainActor.run { AppState.controller?.focusSession(id: id) }
+        await MainActor.run { AppState.controller?.openFromNotification(session: id) }
     }
 
     // Mostra as notificações mesmo quando a AgentStats está ativa (por exemplo, com o painel aberto).

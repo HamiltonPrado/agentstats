@@ -43,20 +43,20 @@ struct ToolsView: View {
         Array(ToolSection.allCases[$0..<min($0 + 5, ToolSection.allCases.count)])
     }
 
-    @Environment(\.colorScheme) private var scheme
     @AppStorage(PrefKey.toolsSection) private var section: ToolSection = .ports
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.md) {
             QuickTogglesView(store: .shared)
-            VStack(spacing: 2) {
+            VStack(spacing: DS.md) {
                 ForEach(Self.rows, id: \.self) { line in
-                    HStack(spacing: 2) {
+                    HStack(spacing: 0) {
                         ForEach(line) { item in sectionButton(item) }
                     }
                 }
             }
-            .segmentTrack()
+            .padding(.vertical, DS.md).padding(.horizontal, DS.xs)
+            .floatingTile(selected: false, accent: .appAccent)
 
             switch section {
             case .ports:
@@ -78,20 +78,8 @@ struct ToolsView: View {
     }
 
     private func sectionButton(_ item: ToolSection) -> some View {
-        Button { section = item } label: {
-            VStack(spacing: 3) {
-                Image(systemName: item.symbol)
-                    .font(.system(size: 15 * TextSize.current.scale, weight: .medium))
-                    .frame(height: 18)
-                Text(L(item.title))
-                    .font(DS.meta.weight(.medium)).lineLimit(1).minimumScaleFactor(0.9)
-            }
-            .foregroundStyle(section == item ? Color.accentColor : Color.text2)
-            .frame(maxWidth: .infinity).frame(height: 46)
-            .segmentFill(section == item, scheme: scheme)
-            .contentShape(Rectangle())
+        IconTile(title: item.title, symbol: item.symbol, selected: section == item) {
+            withAnimation(Motion.ease(0.15)) { section = item }
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(section == item ? .isSelected : [])
     }
 }

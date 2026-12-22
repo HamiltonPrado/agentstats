@@ -25,7 +25,12 @@ struct BrewView: View {
         HStack(spacing: DS.sm) {
             Text(L(title)).font(DS.body.weight(.medium)).lineLimit(1)
             Spacer(minLength: DS.sm)
-            textLink("Procurar atualizações") { Task { await store.perform(.updateIndex) } }
+            // A ação principal no cabeçalho, como botão; procurar fica num ícone ao lado.
+            if store.outdated.count > 1, store.running == nil, store.confirming != .upgradeAll {
+                Button(String(localized: "Atualizar os \(store.outdated.count)")) { store.confirming = .upgradeAll }
+                    .prominentPill()
+            }
+            IconButton(systemName: "arrow.clockwise", help: "Procurar atualizações") { Task { await store.perform(.updateIndex) } }
                 .disabled(store.busy)
         }
         if let running = store.running {
@@ -38,9 +43,6 @@ struct BrewView: View {
                 ConfirmBar(text: String(localized: "Atualizar \(store.outdated.count) pacotes? (\(BrewView.names(store.outdated))) O Homebrew pode atualizar também as dependências."),
                            confirm: "Atualizar", cancel: { store.confirming = nil },
                            action: { Task { await store.perform(.upgradeAll) } })
-            } else {
-                Button("Atualizar os \(store.outdated.count)…") { store.confirming = .upgradeAll }
-                    .buttonStyle(.plain).font(DS.meta).modifier(AccentText()).fixedSize()
             }
         }
         if let message = store.message { note(message, color: .text2) }
